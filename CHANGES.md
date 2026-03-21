@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.1.3 (2026-03-21)
+
+### Fixed
+- Completion progress not showing for sections containing subsections (delegated sections).
+- Activity count not including activities inside subsections.
+- Subsection modules themselves are now excluded from progress and activity counts.
+
 ## v2.1.2 (2026-03-05)
 
 ### Fixed

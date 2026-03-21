@@ -30,6 +30,7 @@ appealing for students while giving teachers full creative control.
 ### Progress Tracking
 
 - Circular or linear progress indicators per section.
+- Full **subsection support**: activities inside subsections are included in the parent section's progress and activity count.
 - Real-time progress updates on activity completion (no page reload).
 - Automatic Kanban column sorting based on student progress.
 
@@ -96,10 +97,16 @@ Edit any section to configure:
 - English (en)
 - Greek (el)
 
+## Changelog
+
+See [CHANGES.md](CHANGES.md) for the full version history.
+
 ## License
 
 This plugin is licensed under the [GNU GPL v3 or later](https://www.gnu.org/copyleft/gpl.html).
 
+Copyright 2026 Letstudy Group.
+
 ## Credits
 
-Developed by [Letstudy Group](https://plugins.letstudy.gr).
+Developed by [Letstudy Group](https://letstudy.gr).

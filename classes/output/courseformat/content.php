@@ -58,7 +58,7 @@ class content extends content_base {
      * @return \stdClass data context for a mustache template
      */
     public function export_for_template(renderer_base $output) {
-        global $PAGE, $USER;
+        global $DB, $PAGE, $USER;
 
         // Get format options BEFORE parent export to determine display mode.
         $format = $this->format;
@@ -112,11 +112,26 @@ class content extends content_base {
         $data->iscircular = ($data->progressstyle === 'circular');
         $data->islinear = ($data->progressstyle === 'linear');
 
+        // Build a map of parent section number => delegated section numbers (for subsections).
+        $modinfo = get_fast_modinfo($course);
+        $subsectionmap = []; // parent section num => [delegated section nums].
+        foreach ($modinfo->get_cms() as $cminfo) {
+            if ($cminfo->modname === 'subsection') {
+                $dsec = $DB->get_record('course_sections', [
+                    'course' => $course->id,
+                    'component' => 'mod_subsection',
+                    'itemid' => $cminfo->instance,
+                ]);
+                if ($dsec) {
+                    $subsectionmap[$cminfo->sectionnum][] = $dsec->section;
+                }
+            }
+        }
+
         // Calculate progress for each section.
         // Always calculate for kanban (needs progress to determine column placement).
         if ($data->showprogress || $data->islayoutkanban) {
             $completioninfo = new completion_info($course);
-            $modinfo = get_fast_modinfo($course);
 
             if (!empty($data->sections)) {
                 foreach ($data->sections as &$sectiondata) {
@@ -128,11 +143,22 @@ class content extends content_base {
                     if (!$sectioninfo) {
                         continue;
                     }
-                    $sectionmods = $modinfo->sections[$sectionnum] ?? [];
+                    // Collect cmids from this section and all its delegated subsections.
+                    $allcmids = $modinfo->sections[$sectionnum] ?? [];
+                    if (!empty($subsectionmap[$sectionnum])) {
+                        foreach ($subsectionmap[$sectionnum] as $delegatednum) {
+                            $subcmids = $modinfo->sections[$delegatednum] ?? [];
+                            $allcmids = array_merge($allcmids, $subcmids);
+                        }
+                    }
                     $total = 0;
                     $completed = 0;
-                    foreach ($sectionmods as $cmid) {
+                    foreach ($allcmids as $cmid) {
                         $cm = $modinfo->get_cm($cmid);
+                        // Skip subsection modules themselves from completion count.
+                        if ($cm->modname === 'subsection') {
+                            continue;
+                        }
                         if ($cm->completion != COMPLETION_TRACKING_NONE) {
                             $total++;
                             $completiondata = $completioninfo->get_data($cm, true, $USER->id);
@@ -168,7 +194,6 @@ class content extends content_base {
         // Separate section 0 (General) from other sections and add icons/colors/urls.
         $generalsection = null;
         $coursesections = [];
-        $modinfo = get_fast_modinfo($course);
         if (!empty($data->sections)) {
             $defaulticons = ['fa-book', 'fa-flask', 'fa-graduation-cap', 'fa-pencil', 'fa-star',
                 'fa-lightbulb-o', 'fa-cogs', 'fa-trophy', 'fa-puzzle-piece', 'fa-rocket'];
@@ -231,12 +256,18 @@ class content extends content_base {
                 // Section title.
                 $sectiondata->sectiontitle = $format->get_section_name($sectionnum);
 
-                // Activity count.
-                $sectionmods = $modinfo->sections[$sectionnum] ?? [];
+                // Activity count (include delegated subsection activities).
+                $allsecmods = $modinfo->sections[$sectionnum] ?? [];
+                if (!empty($subsectionmap[$sectionnum])) {
+                    foreach ($subsectionmap[$sectionnum] as $delegatednum) {
+                        $subcmids = $modinfo->sections[$delegatednum] ?? [];
+                        $allsecmods = array_merge($allsecmods, $subcmids);
+                    }
+                }
                 $visiblecount = 0;
-                foreach ($sectionmods as $cmid) {
+                foreach ($allsecmods as $cmid) {
                     $cm = $modinfo->get_cm($cmid);
-                    if ($cm->uservisible) {
+                    if ($cm->uservisible && $cm->modname !== 'subsection') {
                         $visiblecount++;
                     }
                 }
