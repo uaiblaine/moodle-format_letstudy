@@ -105,6 +105,8 @@ class content extends content_base {
         $data->islayoutbookshelf = ($data->sectionlayout === 'bookshelf');
         $data->islayoutpolaroid = ($data->sectionlayout === 'polaroid');
 
+	$data->sectionreturn = 1;
+
         // Editing mode flag.
         $data->isediting = $PAGE->user_is_editing();
 
