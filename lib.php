@@ -111,24 +111,48 @@ class format_letstudy extends core_courseformat\base {
     /**
      * The URL to use for the specified course (with section).
      *
-     * @param int|stdClass $section Section object from database or just field course_sections.section
-     * @param array $options options for view URL
+     * Follows the logic of the core formats in Moodle 5.3 and stays compatible with 4.5,
+     * where core still passes the section number in 'sr'.
+     *
+     * @param int|stdClass|section_info|null $section Section object or section number; null for the course page
+     * @param array $options options for view URL. At the moment core uses:
+     *     'pagesectionid' (int) the section ID of the page to display (null or 0 for course main page)
+     *     'sr' (int) the section number of the page to display (Moodle 5.2 and older)
+     *     'navigation' (bool) if true and section not empty, the function returns section page
      * @return moodle_url
      */
     public function get_view_url($section, $options = []) {
         $course = $this->get_course();
-        if (array_key_exists('sr', $options) && !is_null($options['sr'])) {
-            $sectionno = $options['sr'];
-        } else if (is_object($section)) {
-            $sectionno = $section->section;
+        $section = (is_null($section) || $section instanceof section_info) ?
+            $section
+            : $this->get_section($section, IGNORE_MISSING);
+
+        // Determine the page that has to be displayed.
+        if (array_key_exists('pagesectionid', $options)) {
+            $pagesectionid = $options['pagesectionid'] ?? null;
+            $pagesection = $pagesectionid ? $this->get_modinfo()->get_section_info_by_id($pagesectionid, IGNORE_MISSING) : null;
+        } else if (array_key_exists('sr', $options)) {
+            $pagesection = !is_null($options['sr']) ? $this->get_section($options['sr'], IGNORE_MISSING) : null;
+        } else if ($options['navigation'] ?? false) {
+            // Delegated sections (subsections) are displayed inside their parent section page.
+            $pagesection = ($section && $section->get_component_instance()) ?
+                $section->get_component_instance()->get_parent_section()
+                : $section;
         } else {
-            $sectionno = $section;
+            $pagesection = null;
         }
-        if ((!empty($options['navigation']) || array_key_exists('sr', $options)) && $sectionno !== null) {
-            $sectioninfo = $this->get_section($sectionno);
-            return new moodle_url('/course/section.php', ['id' => $sectioninfo->id]);
+
+        if (is_null($pagesection)) {
+            $url = new moodle_url('/course/view.php', ['id' => $course->id]);
+        } else {
+            $url = new moodle_url('/course/section.php', ['id' => $pagesection->id]);
         }
-        return new moodle_url('/course/view.php', ['id' => $course->id]);
+
+        if ($section && ($section->id != $pagesection?->id)) {
+            $url->set_anchor('section-' . $section->section);
+        }
+
+        return $url;
     }
 
     /**
@@ -220,199 +244,150 @@ class format_letstudy extends core_courseformat\base {
      * @return array of options
      */
     public function course_format_options($foreditform = false) {
-        static $courseformatoptions = false;
-        if ($courseformatoptions === false) {
-            $courseconfig = get_config('moodlecourse');
-            $courseformatoptions = [
-                'hiddensections' => [
-                    'default' => $courseconfig->hiddensections ?? 1,
-                    'type' => PARAM_INT,
-                ],
-                'coursedisplay' => [
-                    'default' => $courseconfig->coursedisplay ?? COURSE_DISPLAY_SINGLEPAGE,
-                    'type' => PARAM_INT,
-                ],
-                'sectionlayout' => [
-                    'default' => 'cards',
-                    'type' => PARAM_ALPHA,
-                ],
-                'cardcolumns' => [
-                    'default' => 3,
-                    'type' => PARAM_INT,
-                ],
-                'showprogress' => [
-                    'default' => 1,
-                    'type' => PARAM_INT,
-                ],
-                'progressstyle' => [
-                    'default' => 'circular',
-                    'type' => PARAM_ALPHA,
-                ],
-                'brandcolor' => [
-                    'default' => '#1E88E5',
-                    'type' => PARAM_RAW,
-                ],
-                'secondarycolor' => [
-                    'default' => '#FF6D00',
-                    'type' => PARAM_RAW,
-                ],
-                'enableanimations' => [
-                    'default' => 1,
-                    'type' => PARAM_INT,
-                ],
-                'animationstyle' => [
-                    'default' => 'fade',
-                    'type' => PARAM_ALPHA,
-                ],
-                'showsectionicon' => [
-                    'default' => 1,
-                    'type' => PARAM_INT,
-                ],
-            ];
+        // Not cached in a static variable: the defaults come from the site settings, which can change
+        // during the request (for example in the admin settings page or in unit tests).
+        $courseconfig = get_config('moodlecourse');
+        $defaults = \format_letstudy\local\options::site_defaults();
+        $courseformatoptions = [
+            'hiddensections' => [
+                'default' => $courseconfig->hiddensections ?? 1,
+                'type' => PARAM_INT,
+            ],
+            'coursedisplay' => [
+                'default' => $courseconfig->coursedisplay ?? COURSE_DISPLAY_SINGLEPAGE,
+                'type' => PARAM_INT,
+            ],
+            'sectionlayout' => [
+                'default' => $defaults['sectionlayout'],
+                'type' => PARAM_ALPHA,
+            ],
+            'cardcolumns' => [
+                'default' => $defaults['cardcolumns'],
+                'type' => PARAM_INT,
+            ],
+            'showprogress' => [
+                'default' => $defaults['showprogress'],
+                'type' => PARAM_INT,
+            ],
+            'progressstyle' => [
+                'default' => $defaults['progressstyle'],
+                'type' => PARAM_ALPHA,
+            ],
+            'brandcolor' => [
+                'default' => $defaults['brandcolor'],
+                'type' => PARAM_RAW,
+            ],
+            'secondarycolor' => [
+                'default' => $defaults['secondarycolor'],
+                'type' => PARAM_RAW,
+            ],
+            'enableanimations' => [
+                'default' => $defaults['enableanimations'],
+                'type' => PARAM_INT,
+            ],
+            'animationstyle' => [
+                'default' => $defaults['animationstyle'],
+                'type' => PARAM_ALPHA,
+            ],
+            'showsectionicon' => [
+                'default' => 1,
+                'type' => PARAM_INT,
+            ],
+        ];
+        if (!$foreditform) {
+            return $courseformatoptions;
         }
-        if ($foreditform && !isset($courseformatoptions['sectionlayout']['label'])) {
-            $courseformatoptionsedit = [
-                'hiddensections' => [
-                    'label' => new lang_string('hiddensections'),
-                    'help' => 'hiddensections',
-                    'help_component' => 'moodle',
-                    'element_type' => 'select',
-                    'element_attributes' => [
-                        [
-                            0 => new lang_string('hiddensectionscollapsed'),
-                            1 => new lang_string('hiddensectionsinvisible'),
-                        ],
+
+        $yesno = [
+            1 => new lang_string('yes'),
+            0 => new lang_string('no'),
+        ];
+        $courseformatoptionsedit = [
+            'hiddensections' => self::hidden_sections_form_option(),
+            'coursedisplay' => [
+                'label' => new lang_string('coursedisplay'),
+                'element_type' => 'select',
+                'element_attributes' => [
+                    [
+                        COURSE_DISPLAY_SINGLEPAGE => new lang_string('coursedisplay_single'),
+                        COURSE_DISPLAY_MULTIPAGE => new lang_string('coursedisplay_multi'),
                     ],
                 ],
-                'coursedisplay' => [
-                    'label' => new lang_string('coursedisplay'),
-                    'element_type' => 'select',
-                    'element_attributes' => [
-                        [
-                            COURSE_DISPLAY_SINGLEPAGE => new lang_string('coursedisplay_single'),
-                            COURSE_DISPLAY_MULTIPAGE => new lang_string('coursedisplay_multi'),
-                        ],
-                    ],
-                    'help' => 'coursedisplay',
-                    'help_component' => 'moodle',
+                'help' => 'coursedisplay',
+                'help_component' => 'moodle',
+            ],
+            'sectionlayout' => [
+                'label' => new lang_string('sectionlayout', 'format_letstudy'),
+                'element_type' => 'select',
+                'element_attributes' => [\format_letstudy\local\options::layout_menu()],
+                'help' => 'sectionlayout',
+                'help_component' => 'format_letstudy',
+            ],
+            'cardcolumns' => [
+                'label' => new lang_string('cardcolumns', 'format_letstudy'),
+                'element_type' => 'select',
+                'element_attributes' => [array_combine(
+                    \format_letstudy\local\options::COLUMNS,
+                    \format_letstudy\local\options::COLUMNS
+                )],
+                'help' => 'cardcolumns',
+                'help_component' => 'format_letstudy',
+            ],
+            'showprogress' => [
+                'label' => new lang_string('showprogress', 'format_letstudy'),
+                'element_type' => 'select',
+                'element_attributes' => [$yesno],
+                'help' => 'showprogress',
+                'help_component' => 'format_letstudy',
+            ],
+            'progressstyle' => [
+                'label' => new lang_string('progressstyle', 'format_letstudy'),
+                'element_type' => 'select',
+                'element_attributes' => [\format_letstudy\local\options::progress_style_menu()],
+                'help' => 'progressstyle',
+                'help_component' => 'format_letstudy',
+            ],
+            'brandcolor' => [
+                'label' => new lang_string('brandcolor', 'format_letstudy'),
+                'element_type' => 'text',
+                'element_attributes' => [
+                    ['size' => 7, 'maxlength' => 7],
                 ],
-                'sectionlayout' => [
-                    'label' => get_string('sectionlayout', 'format_letstudy'),
-                    'element_type' => 'select',
-                    'element_attributes' => [
-                        [
-                            'cards' => get_string('layoutcards', 'format_letstudy'),
-                            'tabs' => get_string('layouttabs', 'format_letstudy'),
-                            'list' => get_string('layoutlist', 'format_letstudy'),
-                            'timeline' => get_string('layouttimeline', 'format_letstudy'),
-                            'path' => get_string('layoutpath', 'format_letstudy'),
-                            'kanban' => get_string('layoutkanban', 'format_letstudy'),
-                            'metro' => get_string('layoutmetro', 'format_letstudy'),
-                            'map' => get_string('layoutmap', 'format_letstudy'),
-                            'bookshelf' => get_string('layoutbookshelf', 'format_letstudy'),
-                            'polaroid' => get_string('layoutpolaroid', 'format_letstudy'),
-                        ],
-                    ],
-                    'help' => 'sectionlayout',
-                    'help_component' => 'format_letstudy',
+                'help' => 'brandcolor',
+                'help_component' => 'format_letstudy',
+            ],
+            'secondarycolor' => [
+                'label' => new lang_string('secondarycolor', 'format_letstudy'),
+                'element_type' => 'text',
+                'element_attributes' => [
+                    ['size' => 7, 'maxlength' => 7],
                 ],
-                'cardcolumns' => [
-                    'label' => get_string('cardcolumns', 'format_letstudy'),
-                    'element_type' => 'select',
-                    'element_attributes' => [
-                        [
-                            2 => '2',
-                            3 => '3',
-                            4 => '4',
-                        ],
-                    ],
-                    'help' => 'cardcolumns',
-                    'help_component' => 'format_letstudy',
-                ],
-                'showprogress' => [
-                    'label' => get_string('showprogress', 'format_letstudy'),
-                    'element_type' => 'select',
-                    'element_attributes' => [
-                        [
-                            1 => get_string('yes'),
-                            0 => get_string('no'),
-                        ],
-                    ],
-                    'help' => 'showprogress',
-                    'help_component' => 'format_letstudy',
-                ],
-                'progressstyle' => [
-                    'label' => get_string('progressstyle', 'format_letstudy'),
-                    'element_type' => 'select',
-                    'element_attributes' => [
-                        [
-                            'circular' => get_string('progresscircular', 'format_letstudy'),
-                            'linear' => get_string('progresslinear', 'format_letstudy'),
-                        ],
-                    ],
-                    'help' => 'progressstyle',
-                    'help_component' => 'format_letstudy',
-                ],
-                'brandcolor' => [
-                    'label' => get_string('brandcolor', 'format_letstudy'),
-                    'element_type' => 'text',
-                    'element_attributes' => [
-                        ['size' => 7, 'maxlength' => 7],
-                    ],
-                    'help' => 'brandcolor',
-                    'help_component' => 'format_letstudy',
-                ],
-                'secondarycolor' => [
-                    'label' => get_string('secondarycolor', 'format_letstudy'),
-                    'element_type' => 'text',
-                    'element_attributes' => [
-                        ['size' => 7, 'maxlength' => 7],
-                    ],
-                    'help' => 'secondarycolor',
-                    'help_component' => 'format_letstudy',
-                ],
-                'enableanimations' => [
-                    'label' => get_string('enableanimations', 'format_letstudy'),
-                    'element_type' => 'select',
-                    'element_attributes' => [
-                        [
-                            1 => get_string('yes'),
-                            0 => get_string('no'),
-                        ],
-                    ],
-                    'help' => 'enableanimations',
-                    'help_component' => 'format_letstudy',
-                ],
-                'animationstyle' => [
-                    'label' => get_string('animationstyle', 'format_letstudy'),
-                    'element_type' => 'select',
-                    'element_attributes' => [
-                        [
-                            'fade' => get_string('animfade', 'format_letstudy'),
-                            'slide' => get_string('animslide', 'format_letstudy'),
-                            'zoom' => get_string('animzoom', 'format_letstudy'),
-                            'bounce' => get_string('animbounce', 'format_letstudy'),
-                        ],
-                    ],
-                    'help' => 'animationstyle',
-                    'help_component' => 'format_letstudy',
-                ],
-                'showsectionicon' => [
-                    'label' => get_string('showsectionicon', 'format_letstudy'),
-                    'element_type' => 'select',
-                    'element_attributes' => [
-                        [
-                            1 => get_string('yes'),
-                            0 => get_string('no'),
-                        ],
-                    ],
-                    'help' => 'showsectionicon',
-                    'help_component' => 'format_letstudy',
-                ],
-            ];
-            $courseformatoptions = array_merge_recursive($courseformatoptions, $courseformatoptionsedit);
-        }
-        return $courseformatoptions;
+                'help' => 'secondarycolor',
+                'help_component' => 'format_letstudy',
+            ],
+            'enableanimations' => [
+                'label' => new lang_string('enableanimations', 'format_letstudy'),
+                'element_type' => 'select',
+                'element_attributes' => [$yesno],
+                'help' => 'enableanimations',
+                'help_component' => 'format_letstudy',
+            ],
+            'animationstyle' => [
+                'label' => new lang_string('animationstyle', 'format_letstudy'),
+                'element_type' => 'select',
+                'element_attributes' => [\format_letstudy\local\options::animation_menu()],
+                'help' => 'animationstyle',
+                'help_component' => 'format_letstudy',
+            ],
+            'showsectionicon' => [
+                'label' => new lang_string('showsectionicon', 'format_letstudy'),
+                'element_type' => 'select',
+                'element_attributes' => [$yesno],
+                'help' => 'showsectionicon',
+                'help_component' => 'format_letstudy',
+            ],
+        ];
+        return array_merge_recursive($courseformatoptions, $courseformatoptionsedit);
     }
 
     /**
@@ -485,11 +460,19 @@ class format_letstudy extends core_courseformat\base {
 
         if (!$forsection && (empty($COURSE->id) || $COURSE->id == SITEID)) {
             $courseconfig = get_config('moodlecourse');
-            $max = (int)$courseconfig->maxsections;
-            $element = $mform->addElement('select', 'numsections', get_string('numberweeks'), range(0, $max ?: 52));
-            $mform->setType('numsections', PARAM_INT);
-            if (is_null($mform->getElementValue('numsections'))) {
-                $mform->setDefault('numsections', $courseconfig->numsections);
+            if (isset($courseconfig->maxsections) && self::moodle_branch() < 501) {
+                // Moodle 5.0 and older: the teacher chooses the number of sections of the new course.
+                $max = (int)$courseconfig->maxsections;
+                $element = $mform->addElement('select', 'numsections', get_string('numberweeks'), range(0, $max ?: 52));
+                $mform->setType('numsections', PARAM_INT);
+                if (is_null($mform->getElementValue('numsections'))) {
+                    $mform->setDefault('numsections', $courseconfig->numsections);
+                }
+            } else {
+                // Moodle 5.1 removed the maxsections setting: new courses get the default number of sections.
+                $element = $mform->addElement('hidden', 'numsections');
+                $mform->setType('numsections', PARAM_INT);
+                $mform->setDefault('numsections', $courseconfig->numsections ?? 4);
             }
             array_unshift($elements, $element);
         }
@@ -583,7 +566,7 @@ class format_letstudy extends core_courseformat\base {
      * @return bool whether there were any changes to the options values
      */
     public function update_course_format_options($data, $oldcourse = null) {
-        $data = (array)$data;
+        $data = self::clean_course_options((array)$data);
         if ($oldcourse !== null) {
             $oldcourse = (array)$oldcourse;
             $options = $this->course_format_options();
@@ -608,6 +591,17 @@ class format_letstudy extends core_courseformat\base {
      */
     public function update_section_format_options($data) {
         $data = (array)$data;
+
+        // Store only values that are safe to render inside class and style attributes.
+        if (array_key_exists('sectioncolor', $data)) {
+            $data['sectioncolor'] = \format_letstudy\local\options::clean_color($data['sectioncolor']);
+        }
+        if (array_key_exists('sectionimage', $data)) {
+            $data['sectionimage'] = \format_letstudy\local\options::clean_image_url($data['sectionimage']);
+        }
+        if (array_key_exists('sectionicon', $data)) {
+            $data['sectionicon'] = \format_letstudy\local\options::clean_icon($data['sectionicon']);
+        }
 
         // Handle section image file upload.
         if (isset($data['sectionimage_filemanager'])) {
@@ -676,7 +670,7 @@ class format_letstudy extends core_courseformat\base {
 
         if ($section->section && ($action === 'setmarker' || $action === 'removemarker')) {
             require_capability('moodle/course:setcurrentsection', context_course::instance($this->courseid));
-            course_set_marker($this->courseid, ($action === 'setmarker') ? $section->section : 0);
+            self::set_marker($this->courseid, ($action === 'setmarker') ? (int)$section->section : 0);
             return null;
         }
 
@@ -712,6 +706,131 @@ class format_letstudy extends core_courseformat\base {
      */
     public function get_required_jsfiles(): array {
         return [];
+    }
+
+    /**
+     * Validates the format options of the course edit form.
+     *
+     * @param array $data array of ("fieldname"=>value) of submitted data
+     * @param array $files array of uploaded files "element_name"=>tmp_file_path
+     * @param array $errors errors already discovered in edit form validation
+     * @return array of "element_name"=>"error_description" if there are errors
+     */
+    public function edit_form_validation($data, $files, $errors) {
+        $formaterrors = [];
+        foreach (['brandcolor', 'secondarycolor'] as $name) {
+            if (isset($data[$name]) && \format_letstudy\local\options::clean_color($data[$name]) === '') {
+                $formaterrors[$name] = get_string('invalidcolor', 'format_letstudy');
+            }
+        }
+        return $formaterrors;
+    }
+
+    /**
+     * Replaces invalid course option values with the site defaults before they are stored.
+     *
+     * Only the options present in $data are touched, so partial updates keep working.
+     *
+     * @param array $data course format option values
+     * @return array
+     */
+    protected static function clean_course_options(array $data): array {
+        $options = \format_letstudy\local\options::class;
+        $defaults = $options::site_defaults();
+        if (array_key_exists('sectionlayout', $data)) {
+            $data['sectionlayout'] = in_array($data['sectionlayout'], $options::LAYOUTS, true)
+                ? $data['sectionlayout'] : $defaults['sectionlayout'];
+        }
+        if (array_key_exists('cardcolumns', $data)) {
+            $data['cardcolumns'] = $options::clean_columns($data['cardcolumns']);
+        }
+        if (array_key_exists('progressstyle', $data)) {
+            $data['progressstyle'] = in_array($data['progressstyle'], $options::PROGRESS_STYLES, true)
+                ? $data['progressstyle'] : $defaults['progressstyle'];
+        }
+        if (array_key_exists('animationstyle', $data)) {
+            $data['animationstyle'] = in_array($data['animationstyle'], $options::ANIMATIONS, true)
+                ? $data['animationstyle'] : $defaults['animationstyle'];
+        }
+        foreach (['brandcolor', 'secondarycolor'] as $name) {
+            if (array_key_exists($name, $data)) {
+                $data[$name] = $options::clean_color($data[$name]) ?: $defaults[$name];
+            }
+        }
+        return $data;
+    }
+
+    /**
+     * Marks a section as the current (highlighted) one, or removes the marker.
+     *
+     * Uses the format actions API of Moodle 5.2 and later, where course_set_marker() is deprecated,
+     * and falls back to course_set_marker() on older versions.
+     *
+     * @param int $courseid
+     * @param int $sectionnum section number to highlight, 0 to remove the marker
+     */
+    public static function set_marker(int $courseid, int $sectionnum): void {
+        global $CFG;
+        if (method_exists(\core_courseformat\local\sectionactions::class, 'set_marker')) {
+            $actions = \core_courseformat\formatactions::section($courseid);
+            if ($sectionnum === 0) {
+                $actions->remove_all_markers();
+            } else {
+                $sectioninfo = get_fast_modinfo($courseid)->get_section_info($sectionnum, MUST_EXIST);
+                $actions->set_marker($sectioninfo, true);
+            }
+            return;
+        }
+        require_once($CFG->dirroot . '/course/lib.php');
+        course_set_marker($courseid, $sectionnum);
+    }
+
+    /**
+     * Returns the edit form definition of the hidden sections option.
+     *
+     * Moodle 5.1 and later describe each choice in a choice dropdown and deprecate the old
+     * help string; older versions use a select with the help button.
+     *
+     * @return array
+     */
+    protected static function hidden_sections_form_option(): array {
+        if (get_string_manager()->string_exists('hiddensectionsinvisible_description', 'moodle')) {
+            $choices = new \core\output\choicelist();
+            $choices->set_allow_empty(false);
+            $choices->add_option(1, new lang_string('hiddensectionsinvisible'), [
+                'description' => new lang_string('hiddensectionsinvisible_description'),
+            ]);
+            $choices->add_option(0, new lang_string('hiddensectionscollapsed'), [
+                'description' => new lang_string('hiddensectionscollapsed_description'),
+            ]);
+            return [
+                'label' => new lang_string('hiddensections'),
+                'element_type' => 'choicedropdown',
+                'element_attributes' => [$choices],
+            ];
+        }
+        return [
+            'label' => new lang_string('hiddensections'),
+            'help' => 'hiddensections',
+            'help_component' => 'moodle',
+            'element_type' => 'select',
+            'element_attributes' => [
+                [
+                    0 => new lang_string('hiddensectionscollapsed'),
+                    1 => new lang_string('hiddensectionsinvisible'),
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * Returns the Moodle branch number, for example 405 or 503.
+     *
+     * @return int
+     */
+    protected static function moodle_branch(): int {
+        global $CFG;
+        return (int)($CFG->branch ?? 0);
     }
 }
 

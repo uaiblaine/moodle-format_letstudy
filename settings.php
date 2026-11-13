@@ -39,18 +39,7 @@ if ($ADMIN->fulltree) {
         new lang_string('defaultlayout', 'format_letstudy'),
         new lang_string('defaultlayout_desc', 'format_letstudy'),
         'cards',
-        [
-            'cards' => new lang_string('layoutcards', 'format_letstudy'),
-            'tabs' => new lang_string('layouttabs', 'format_letstudy'),
-            'list' => new lang_string('layoutlist', 'format_letstudy'),
-            'timeline' => new lang_string('layouttimeline', 'format_letstudy'),
-            'path' => new lang_string('layoutpath', 'format_letstudy'),
-            'kanban' => new lang_string('layoutkanban', 'format_letstudy'),
-            'metro' => new lang_string('layoutmetro', 'format_letstudy'),
-            'map' => new lang_string('layoutmap', 'format_letstudy'),
-            'bookshelf' => new lang_string('layoutbookshelf', 'format_letstudy'),
-            'polaroid' => new lang_string('layoutpolaroid', 'format_letstudy'),
-        ]
+        \format_letstudy\local\options::layout_menu()
     ));
 
     // Default columns.
@@ -92,12 +81,7 @@ if ($ADMIN->fulltree) {
         new lang_string('defaultanimstyle', 'format_letstudy'),
         new lang_string('defaultanimstyle_desc', 'format_letstudy'),
         'fade',
-        [
-            'fade' => new lang_string('animfade', 'format_letstudy'),
-            'slide' => new lang_string('animslide', 'format_letstudy'),
-            'zoom' => new lang_string('animzoom', 'format_letstudy'),
-            'bounce' => new lang_string('animbounce', 'format_letstudy'),
-        ]
+        \format_letstudy\local\options::animation_menu()
     ));
 
     // Default progress.
@@ -114,9 +98,6 @@ if ($ADMIN->fulltree) {
         new lang_string('defaultprogressstyle', 'format_letstudy'),
         new lang_string('defaultprogressstyle_desc', 'format_letstudy'),
         'circular',
-        [
-            'circular' => new lang_string('progresscircular', 'format_letstudy'),
-            'linear' => new lang_string('progresslinear', 'format_letstudy'),
-        ]
+        \format_letstudy\local\options::progress_style_menu()
     ));
 }

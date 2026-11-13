@@ -31,8 +31,16 @@ appealing for students while giving teachers full creative control.
 
 - Circular or linear progress indicators per section.
 - Full **subsection support**: activities inside subsections are included in the parent section's progress and activity count.
+- Progress counts only the activities the student can access, so every section can reach 100%.
 - Real-time progress updates on activity completion (no page reload).
-- Automatic Kanban column sorting based on student progress.
+- Automatic Kanban column sorting based on student progress, for sections and for the
+  activities of a section page.
+
+### Section status
+
+- Restricted sections show a lock and the access conditions instead of a link.
+- The highlighted section is marked as "Current".
+- Sections hidden from students are marked for teachers.
 
 ### Animations
 
@@ -44,14 +52,14 @@ appealing for students while giving teachers full creative control.
 
 - Full support for the reactive course editor (drag-and-drop).
 - Course index sidebar support.
-- Backup and restore support.
+- Backup and restore support, including the uploaded section images.
 - Works with any Moodle theme (theme-agnostic CSS using custom properties).
 - Section image file upload via Moodle file manager.
 - In-place section name editing.
 
 ## Requirements
 
-- Moodle 4.5 or later (up to Moodle 5.0).
+- Moodle 4.5 to 5.3.
 - Activity completion enabled in the course for progress tracking features.
 
 ## Installation
@@ -66,7 +74,8 @@ appealing for students while giving teachers full creative control.
 
 ### Site-wide defaults
 
-Go to **Site administration > Plugins > Course formats > Letstudy Course Format** to configure:
+Go to **Site administration > Plugins > Course formats > Letstudy Course Format** to configure
+the defaults that new courses start with:
 
 - Default layout for new courses.
 - Default brand and secondary colours.
@@ -100,6 +109,11 @@ Edit any section to configure:
 ## Changelog
 
 See [CHANGES.md](CHANGES.md) for the full version history.
+
+## Source code and issues
+
+- Source code: https://gitlab.com/letstudygroup/moodle-format_letstudy
+- Bug reports and feature requests: https://gitlab.com/letstudygroup/moodle-format_letstudy/-/issues
 
 ## License
 

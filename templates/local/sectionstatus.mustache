@@ -1,0 +1,60 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template format_letstudy/local/sectionstatus
+
+    Status badges of a section in the Letstudy layouts: current section, hidden from
+    students, access restrictions and, when the user cannot enter the section, the
+    reason as plain text (the section is not a link in that case).
+
+    Example context (json):
+    {
+        "hasstatus": true,
+        "iscurrent": true,
+        "ishiddenfromstudents": false,
+        "hasrestrictions": true,
+        "islocked": true,
+        "availabilitytext": "Not available unless: The activity Quiz 1 is marked complete"
+    }
+}}
+{{#hasstatus}}
+<span class="format-letstudy__status">
+    {{#iscurrent}}
+    <span class="format-letstudy__badge format-letstudy__badge--current">
+        <i class="fa fa-star" aria-hidden="true"></i> {{#str}}badge_current, format_letstudy{{/str}}
+    </span>
+    {{/iscurrent}}
+    {{#ishiddenfromstudents}}
+    <span class="format-letstudy__badge format-letstudy__badge--hidden">
+        <i class="fa fa-eye-slash" aria-hidden="true"></i> {{#str}}hiddenfromstudents{{/str}}
+    </span>
+    {{/ishiddenfromstudents}}
+    {{#hasrestrictions}}
+    <span class="format-letstudy__badge format-letstudy__badge--restricted" title="{{availabilitytext}}">
+        <i class="fa fa-lock" aria-hidden="true"></i> {{#str}}badge_restricted, format_letstudy{{/str}}
+    </span>
+    {{/hasrestrictions}}
+    {{^hasrestrictions}}{{#islocked}}
+    <span class="format-letstudy__badge format-letstudy__badge--restricted">
+        <i class="fa fa-lock" aria-hidden="true"></i> {{#str}}notavailable{{/str}}
+    </span>
+    {{/islocked}}{{/hasrestrictions}}
+</span>
+{{#islocked}}{{#hasrestrictions}}
+<span class="format-letstudy__availability">{{availabilitytext}}</span>
+{{/hasrestrictions}}{{/islocked}}
+{{/hasstatus}}

@@ -1,5 +1,39 @@
 # Changelog
 
+## v2.2.0 (2026-11-13)
+
+### Added
+- Support for Moodle 5.1, 5.2 and 5.3 (supported range is now 4.5 to 5.3).
+- Restricted sections show a lock badge and the access conditions, and are no longer links
+  (opening them only redirected back to the course with an error).
+- The highlighted section is marked as "Current" in every layout.
+- Sections hidden from students are marked for teachers.
+- Backup and restore (including course duplication and import) now keep the uploaded section images.
+- PHPUnit tests and GitLab CI on Moodle 4.5 to 5.3 with PostgreSQL and MariaDB.
+
+### Fixed
+- The site-wide defaults (layout, columns, colours, animation and progress) were ignored for new courses.
+- Live progress update after a manual completion never ran, because the script selected the page body
+  (which has the same CSS class) instead of the format container. It also counted only manual
+  activities, so sections with automatic completion would show a wrong percentage. It now uses the
+  completion data from the server and the core completion event, without timers, and reloads the page
+  when the completion can unlock other content.
+- Section progress counted activities the student cannot access, so a section could never reach 100%.
+  Completion now follows the core rules, including activities that require a passing grade.
+- The "In progress" column of the activity Kanban board on section pages was always empty. Activities
+  with some completion conditions met (for example viewed but not submitted) are now in progress.
+- Colours, icons and image URLs are validated when saved and cleaned when displayed, so they cannot
+  inject CSS into the page.
+- Uploaded section images are deleted with their section.
+- Fewer database queries on the course page: one query for all section images and no query per subsection.
+- Moodle 5.1: no PHP warning in the new course form after the removal of the maxsections setting.
+- Moodle 5.2: no deprecation notices when highlighting a section (course_set_marker() replaced).
+- Moodle 5.3: section page URLs follow the new pagesectionid option, so returning from an activity
+  goes back to the right section page.
+- The list layout arrow link has an accessible name.
+- Moodle 5.1 and later: the hidden sections option uses the new choice list instead of a deprecated help string.
+- Locked sections no longer show a misleading "0 activities".
+
 ## v2.1.3 (2026-03-21)
 
 ### Fixed

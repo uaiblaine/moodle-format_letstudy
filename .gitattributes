@@ -1,0 +1,3 @@
+# Files left out of the release archive made with "git archive".
+/.gitlab-ci.yml export-ignore
+/.gitattributes export-ignore

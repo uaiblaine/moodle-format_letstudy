@@ -34,7 +34,7 @@ $context = context_course::instance($course->id);
 
 if (($marker >= 0) && has_capability('moodle/course:setcurrentsection', $context) && confirm_sesskey()) {
     $course->marker = $marker;
-    course_set_marker($course->id, $marker);
+    format_letstudy::set_marker($course->id, (int)$marker);
 }
 
 // Make sure section 0 is created.

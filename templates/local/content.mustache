@@ -21,7 +21,7 @@
 
     In editing mode, renders a standard section list compatible with
     Moodle's reactive course editor (drag-and-drop, inline editing).
-    In view mode, renders fancy layouts (Cards, Accordion, Tabs, List, Timeline).
+    In view mode, renders one of the ten Letstudy layouts.
 
     @package    format_letstudy
     @copyright  2026 Letstudy Group
@@ -30,7 +30,8 @@
 
 <div class="format-letstudy format-letstudy--{{sectionlayout}} {{#enableanimations}}format-letstudy--animated format-letstudy--anim-{{animationstyle}}{{/enableanimations}}"
      style="--ls-brand: {{brandcolor}}; --ls-accent: {{secondarycolor}}; --ls-columns: {{cardcolumns}};"
-     data-layout="{{sectionlayout}}">
+     data-layout="{{sectionlayout}}"
+     {{#progressjson}}data-progress="{{progressjson}}"{{/progressjson}}>
 
     {{! ================================================================
         EDITING MODE - Unified standard section list for all layouts.
@@ -74,7 +75,7 @@
     {{#islayoutcards}}
     <div class="format-letstudy__cards" data-region="letstudy-cards">
         {{#sections}}
-        <a href="{{sectionurl}}" class="format-letstudy__card {{#enableanimations}}format-letstudy__card--animate{{/enableanimations}}"
+        <a {{#sectionurl}}href="{{sectionurl}}"{{/sectionurl}}{{^sectionurl}}aria-disabled="true"{{/sectionurl}} class="{{#islocked}}format-letstudy__section--locked {{/islocked}}{{#iscurrent}}format-letstudy__section--current {{/iscurrent}}format-letstudy__card {{#enableanimations}}format-letstudy__card--animate{{/enableanimations}}"
            data-sectionnum="{{num}}"
            {{#hassectioncolor}}style="--ls-section-color: {{sectioncolor}};"{{/hassectioncolor}}>
             <div class="format-letstudy__card-inner">
@@ -88,7 +89,8 @@
                         </div>
                         {{/showsectionicon}}
                         <h3 class="format-letstudy__card-title">{{{sectiontitle}}}</h3>
-                        <span class="format-letstudy__card-count">{{#str}}activities, format_letstudy, {{activitycount}}{{/str}}</span>
+                        {{^islocked}}<span class="format-letstudy__card-count">{{#str}}activities, format_letstudy, {{activitycount}}{{/str}}</span>{{/islocked}}
+                        {{> format_letstudy/local/sectionstatus }}
                         {{#showprogress}}{{#progress_has_items}}
                         {{#iscircular}}
                         <div class="format-letstudy__progress-circular format-letstudy__progress-circular--sm format-letstudy__progress-circular--light">
@@ -120,9 +122,16 @@
                         </div>
                         {{/showsectionicon}}
                         <h3 class="format-letstudy__card-back-title">{{{sectiontitle}}}</h3>
+                        {{^islocked}}
                         <span class="format-letstudy__card-back-cta">
                             {{#str}}clicktoopen, format_letstudy{{/str}} <i class="fa fa-arrow-right" aria-hidden="true"></i>
                         </span>
+                        {{/islocked}}
+                        {{#islocked}}
+                        <span class="format-letstudy__card-back-cta format-letstudy__card-back-cta--locked">
+                            <i class="fa fa-lock" aria-hidden="true"></i> {{availabilitytext}}
+                        </span>
+                        {{/islocked}}
                         {{#showprogress}}{{#progress_has_items}}
                         <span class="format-letstudy__card-back-progress">{{progress_percentage}}% {{#str}}completed, core_completion{{/str}}</span>
                         {{/progress_has_items}}{{/showprogress}}
@@ -152,6 +161,9 @@
                 <i class="fa {{sectionicon}} format-letstudy__tab-icon" aria-hidden="true"></i>
                 {{/showsectionicon}}
                 <span class="format-letstudy__tab-label">{{{sectiontitle}}}</span>
+                {{#iscurrent}}<i class="fa fa-star format-letstudy__tab-status" title="{{#str}}badge_current, format_letstudy{{/str}}" aria-hidden="true"></i>{{/iscurrent}}
+                {{#hasrestrictions}}<i class="fa fa-lock format-letstudy__tab-status" title="{{availabilitytext}}" aria-hidden="true"></i>{{/hasrestrictions}}
+                {{^hasrestrictions}}{{#islocked}}<i class="fa fa-lock format-letstudy__tab-status" title="{{availabilitytext}}" aria-hidden="true"></i>{{/islocked}}{{/hasrestrictions}}
                 {{#showprogress}}{{#progress_has_items}}
                 <span class="format-letstudy__tab-badge" title="{{progress_text}}">{{progress_percentage}}%</span>
                 {{/progress_has_items}}{{/showprogress}}
@@ -178,7 +190,7 @@
     {{#islayoutlist}}
     <div class="format-letstudy__list" data-region="letstudy-list">
         {{#sections}}
-        <div class="format-letstudy__list-item {{#enableanimations}}format-letstudy__list-item--animate{{/enableanimations}}"
+        <div class="{{#islocked}}format-letstudy__section--locked {{/islocked}}{{#iscurrent}}format-letstudy__section--current {{/iscurrent}}format-letstudy__list-item {{#enableanimations}}format-letstudy__list-item--animate{{/enableanimations}}"
              data-sectionnum="{{num}}"
              {{#hassectioncolor}}style="--ls-section-color: {{sectioncolor}};"{{/hassectioncolor}}>
             <div class="format-letstudy__list-left">
@@ -189,7 +201,8 @@
                 {{/showsectionicon}}
                 <div class="format-letstudy__list-info">
                     <h3 class="format-letstudy__list-title">{{{sectiontitle}}}</h3>
-                    <span class="format-letstudy__list-count">{{#str}}activities, format_letstudy, {{activitycount}}{{/str}}</span>
+                    {{^islocked}}<span class="format-letstudy__list-count">{{#str}}activities, format_letstudy, {{activitycount}}{{/str}}</span>{{/islocked}}
+                    {{> format_letstudy/local/sectionstatus }}
                 </div>
             </div>
             <div class="format-letstudy__list-right">
@@ -214,9 +227,17 @@
                 </div>
                 {{/islinear}}
                 {{/progress_has_items}}{{/showprogress}}
+                {{#sectionurl}}
                 <a href="{{sectionurl}}" class="format-letstudy__list-link">
                     <i class="fa fa-arrow-right" aria-hidden="true"></i>
+                    <span class="accesshide">{{#str}}clicktoopen, format_letstudy{{/str}}</span>
                 </a>
+                {{/sectionurl}}
+                {{^sectionurl}}
+                <span class="format-letstudy__list-link format-letstudy__list-link--locked">
+                    <i class="fa fa-lock" aria-hidden="true"></i>
+                </span>
+                {{/sectionurl}}
             </div>
         </div>
         {{/sections}}
@@ -227,7 +248,7 @@
     {{#islayouttimeline}}
     <div class="format-letstudy__timeline" data-region="letstudy-timeline">
         {{#sections}}
-        <div class="format-letstudy__timeline-item {{#enableanimations}}format-letstudy__timeline-item--animate{{/enableanimations}}"
+        <div class="{{#islocked}}format-letstudy__section--locked {{/islocked}}{{#iscurrent}}format-letstudy__section--current {{/iscurrent}}format-letstudy__timeline-item {{#enableanimations}}format-letstudy__timeline-item--animate{{/enableanimations}}"
              data-sectionnum="{{num}}"
              {{#hassectioncolor}}style="--ls-section-color: {{sectioncolor}};"{{/hassectioncolor}}>
             <div class="format-letstudy__timeline-marker">
@@ -240,6 +261,11 @@
             <div class="format-letstudy__timeline-content">
                 <div class="format-letstudy__timeline-header">
                     <h3 class="format-letstudy__timeline-title">{{{sectiontitle}}}</h3>
+                    {{#iscurrent}}
+                    <span class="format-letstudy__badge format-letstudy__badge--current">
+                        <i class="fa fa-star" aria-hidden="true"></i> {{#str}}badge_current, format_letstudy{{/str}}
+                    </span>
+                    {{/iscurrent}}
                     {{#showprogress}}{{#progress_has_items}}
                     {{#iscircular}}
                     <div class="format-letstudy__progress-circular format-letstudy__progress-circular--sm">
@@ -275,7 +301,7 @@
     {{#islayoutpath}}
     <div class="format-letstudy__path" data-region="letstudy-path">
         {{#sections}}
-        <a href="{{sectionurl}}" class="format-letstudy__path-step {{#progress_complete}}format-letstudy__path-step--complete{{/progress_complete}} {{#progress_inprogress}}format-letstudy__path-step--inprogress{{/progress_inprogress}} {{#enableanimations}}format-letstudy__path-step--animate{{/enableanimations}}"
+        <a {{#sectionurl}}href="{{sectionurl}}"{{/sectionurl}}{{^sectionurl}}aria-disabled="true"{{/sectionurl}} class="{{#islocked}}format-letstudy__section--locked {{/islocked}}{{#iscurrent}}format-letstudy__section--current {{/iscurrent}}format-letstudy__path-step {{#progress_complete}}format-letstudy__path-step--complete{{/progress_complete}} {{#progress_inprogress}}format-letstudy__path-step--inprogress{{/progress_inprogress}} {{#enableanimations}}format-letstudy__path-step--animate{{/enableanimations}}"
            data-sectionnum="{{num}}"
            {{#hassectioncolor}}style="--ls-section-color: {{sectioncolor}};"{{/hassectioncolor}}>
             <div class="format-letstudy__path-connector"></div>
@@ -294,7 +320,8 @@
             </div>
             <div class="format-letstudy__path-card">
                 <h3 class="format-letstudy__path-title">{{{sectiontitle}}}</h3>
-                <span class="format-letstudy__path-count">{{#str}}activities, format_letstudy, {{activitycount}}{{/str}}</span>
+                {{^islocked}}<span class="format-letstudy__path-count">{{#str}}activities, format_letstudy, {{activitycount}}{{/str}}</span>{{/islocked}}
+                {{> format_letstudy/local/sectionstatus }}
                 {{#showprogress}}{{#progress_has_items}}
                 {{#iscircular}}
                 <div class="format-letstudy__progress-circular format-letstudy__progress-circular--sm">
@@ -334,7 +361,7 @@
             </div>
             <div class="format-letstudy__kanban-items">
                 {{#kanban_pending}}
-                <a href="{{sectionurl}}" class="format-letstudy__kanban-card {{#enableanimations}}format-letstudy__kanban-card--animate{{/enableanimations}}"
+                <a {{#sectionurl}}href="{{sectionurl}}"{{/sectionurl}}{{^sectionurl}}aria-disabled="true"{{/sectionurl}} class="{{#islocked}}format-letstudy__section--locked {{/islocked}}{{#iscurrent}}format-letstudy__section--current {{/iscurrent}}format-letstudy__kanban-card {{#enableanimations}}format-letstudy__kanban-card--animate{{/enableanimations}}"
                    data-sectionnum="{{num}}"
                    {{#hassectioncolor}}style="--ls-section-color: {{sectioncolor}};"{{/hassectioncolor}}>
                     {{#showsectionicon}}
@@ -344,7 +371,8 @@
                     {{/showsectionicon}}
                     <div class="format-letstudy__kanban-info">
                         <h4 class="format-letstudy__kanban-title">{{{sectiontitle}}}</h4>
-                        <span class="format-letstudy__kanban-meta">{{#str}}activities, format_letstudy, {{activitycount}}{{/str}}</span>
+                        {{^islocked}}<span class="format-letstudy__kanban-meta">{{#str}}activities, format_letstudy, {{activitycount}}{{/str}}</span>{{/islocked}}
+                        {{> format_letstudy/local/sectionstatus }}
                     </div>
                     {{#showprogress}}{{#progress_has_items}}
                     <span class="format-letstudy__kanban-badge format-letstudy__kanban-badge--pending">{{progress_percentage}}%</span>
@@ -369,7 +397,7 @@
             </div>
             <div class="format-letstudy__kanban-items">
                 {{#kanban_inprogress}}
-                <a href="{{sectionurl}}" class="format-letstudy__kanban-card {{#enableanimations}}format-letstudy__kanban-card--animate{{/enableanimations}}"
+                <a {{#sectionurl}}href="{{sectionurl}}"{{/sectionurl}}{{^sectionurl}}aria-disabled="true"{{/sectionurl}} class="{{#islocked}}format-letstudy__section--locked {{/islocked}}{{#iscurrent}}format-letstudy__section--current {{/iscurrent}}format-letstudy__kanban-card {{#enableanimations}}format-letstudy__kanban-card--animate{{/enableanimations}}"
                    data-sectionnum="{{num}}"
                    {{#hassectioncolor}}style="--ls-section-color: {{sectioncolor}};"{{/hassectioncolor}}>
                     {{#showsectionicon}}
@@ -379,7 +407,8 @@
                     {{/showsectionicon}}
                     <div class="format-letstudy__kanban-info">
                         <h4 class="format-letstudy__kanban-title">{{{sectiontitle}}}</h4>
-                        <span class="format-letstudy__kanban-meta">{{#str}}activities, format_letstudy, {{activitycount}}{{/str}}</span>
+                        {{^islocked}}<span class="format-letstudy__kanban-meta">{{#str}}activities, format_letstudy, {{activitycount}}{{/str}}</span>{{/islocked}}
+                        {{> format_letstudy/local/sectionstatus }}
                     </div>
                     {{#showprogress}}{{#progress_has_items}}
                     <div class="format-letstudy__kanban-progress">
@@ -409,7 +438,7 @@
             </div>
             <div class="format-letstudy__kanban-items">
                 {{#kanban_complete}}
-                <a href="{{sectionurl}}" class="format-letstudy__kanban-card format-letstudy__kanban-card--done {{#enableanimations}}format-letstudy__kanban-card--animate{{/enableanimations}}"
+                <a {{#sectionurl}}href="{{sectionurl}}"{{/sectionurl}}{{^sectionurl}}aria-disabled="true"{{/sectionurl}} class="{{#islocked}}format-letstudy__section--locked {{/islocked}}{{#iscurrent}}format-letstudy__section--current {{/iscurrent}}format-letstudy__kanban-card format-letstudy__kanban-card--done {{#enableanimations}}format-letstudy__kanban-card--animate{{/enableanimations}}"
                    data-sectionnum="{{num}}"
                    {{#hassectioncolor}}style="--ls-section-color: {{sectioncolor}};"{{/hassectioncolor}}>
                     {{#showsectionicon}}
@@ -419,7 +448,8 @@
                     {{/showsectionicon}}
                     <div class="format-letstudy__kanban-info">
                         <h4 class="format-letstudy__kanban-title">{{{sectiontitle}}}</h4>
-                        <span class="format-letstudy__kanban-meta">{{#str}}activities, format_letstudy, {{activitycount}}{{/str}}</span>
+                        {{^islocked}}<span class="format-letstudy__kanban-meta">{{#str}}activities, format_letstudy, {{activitycount}}{{/str}}</span>{{/islocked}}
+                        {{> format_letstudy/local/sectionstatus }}
                     </div>
                     <span class="format-letstudy__kanban-badge format-letstudy__kanban-badge--complete">
                         <i class="fa fa-check" aria-hidden="true"></i> 100%
@@ -441,7 +471,7 @@
     {{#islayoutmetro}}
     <div class="format-letstudy__metro" data-region="letstudy-metro">
         {{#sections}}
-        <a href="{{sectionurl}}" class="format-letstudy__metro-tile {{#enableanimations}}format-letstudy__metro-tile--animate{{/enableanimations}}"
+        <a {{#sectionurl}}href="{{sectionurl}}"{{/sectionurl}}{{^sectionurl}}aria-disabled="true"{{/sectionurl}} class="{{#islocked}}format-letstudy__section--locked {{/islocked}}{{#iscurrent}}format-letstudy__section--current {{/iscurrent}}format-letstudy__metro-tile {{#enableanimations}}format-letstudy__metro-tile--animate{{/enableanimations}}"
            data-sectionnum="{{num}}"
            {{#hassectioncolor}}style="--ls-section-color: {{sectioncolor}};"{{/hassectioncolor}}>
             {{#hassectionimage}}
@@ -453,6 +483,7 @@
                 <i class="fa {{sectionicon}} format-letstudy__metro-icon" aria-hidden="true"></i>
                 {{/showsectionicon}}
                 <h3 class="format-letstudy__metro-title">{{{sectiontitle}}}</h3>
+                {{> format_letstudy/local/sectionstatus }}
                 {{#showprogress}}{{#progress_has_items}}
                 {{#iscircular}}
                 <div class="format-letstudy__progress-circular format-letstudy__progress-circular--sm format-letstudy__progress-circular--light format-letstudy__metro-circular">
@@ -476,13 +507,20 @@
                 {{/progress_has_items}}{{/showprogress}}
             </div>
             <div class="format-letstudy__metro-hover">
-                <span class="format-letstudy__metro-count">{{#str}}activities, format_letstudy, {{activitycount}}{{/str}}</span>
+                {{^islocked}}<span class="format-letstudy__metro-count">{{#str}}activities, format_letstudy, {{activitycount}}{{/str}}</span>{{/islocked}}
                 {{#showprogress}}{{#progress_has_items}}
                 <span class="format-letstudy__metro-hover-pct">{{progress_percentage}}%</span>
                 {{/progress_has_items}}{{/showprogress}}
+                {{^islocked}}
                 <span class="format-letstudy__metro-cta">
                     {{#str}}clicktoopen, format_letstudy{{/str}} <i class="fa fa-arrow-right" aria-hidden="true"></i>
                 </span>
+                {{/islocked}}
+                {{#islocked}}
+                <span class="format-letstudy__metro-cta">
+                    <i class="fa fa-lock" aria-hidden="true"></i> {{availabilitytext}}
+                </span>
+                {{/islocked}}
             </div>
         </a>
         {{/sections}}
@@ -497,7 +535,7 @@
         </div>
         <div class="format-letstudy__map-road"></div>
         {{#sections}}
-        <div class="format-letstudy__map-stop {{#progress_complete}}format-letstudy__map-stop--complete{{/progress_complete}} {{#progress_inprogress}}format-letstudy__map-stop--current{{/progress_inprogress}} {{#enableanimations}}format-letstudy__map-stop--animate{{/enableanimations}}"
+        <div class="{{#islocked}}format-letstudy__section--locked {{/islocked}}{{#iscurrent}}format-letstudy__section--current {{/iscurrent}}format-letstudy__map-stop {{#progress_complete}}format-letstudy__map-stop--complete{{/progress_complete}} {{#progress_inprogress}}format-letstudy__map-stop--current{{/progress_inprogress}} {{#enableanimations}}format-letstudy__map-stop--animate{{/enableanimations}}"
              data-sectionnum="{{num}}"
              {{#hassectioncolor}}style="--ls-section-color: {{sectioncolor}};"{{/hassectioncolor}}>
             <div class="format-letstudy__map-marker">
@@ -511,7 +549,7 @@
                     <span class="format-letstudy__map-num">{{num}}</span>
                 {{/progress_complete}}
             </div>
-            <a href="{{sectionurl}}" class="format-letstudy__map-card">
+            <a {{#sectionurl}}href="{{sectionurl}}"{{/sectionurl}}{{^sectionurl}}aria-disabled="true"{{/sectionurl}} class="format-letstudy__map-card">
                 {{#hassectionimage}}
                 <div class="format-letstudy__map-card-img" style="background-image: url('{{sectionimage}}');"></div>
                 {{/hassectionimage}}
@@ -523,7 +561,8 @@
                     {{/showsectionicon}}
                     <div class="format-letstudy__map-info">
                         <h3 class="format-letstudy__map-title">{{{sectiontitle}}}</h3>
-                        <span class="format-letstudy__map-count">{{#str}}activities, format_letstudy, {{activitycount}}{{/str}}</span>
+                        {{^islocked}}<span class="format-letstudy__map-count">{{#str}}activities, format_letstudy, {{activitycount}}{{/str}}</span>{{/islocked}}
+                        {{> format_letstudy/local/sectionstatus }}
                     </div>
                     {{#showprogress}}{{#progress_has_items}}
                     {{#iscircular}}
@@ -563,7 +602,7 @@
     <div class="format-letstudy__bookshelf" data-region="letstudy-bookshelf">
         <div class="format-letstudy__bookcase">
             {{#sections}}
-            <a href="{{sectionurl}}" class="format-letstudy__book {{#enableanimations}}format-letstudy__book--animate{{/enableanimations}}"
+            <a {{#sectionurl}}href="{{sectionurl}}"{{/sectionurl}}{{^sectionurl}}aria-disabled="true"{{/sectionurl}} class="{{#islocked}}format-letstudy__section--locked {{/islocked}}{{#iscurrent}}format-letstudy__section--current {{/iscurrent}}format-letstudy__book {{#enableanimations}}format-letstudy__book--animate{{/enableanimations}}"
                data-sectionnum="{{num}}"
                {{#hassectioncolor}}style="--ls-section-color: {{sectioncolor}};"{{/hassectioncolor}}>
                 <div class="format-letstudy__book-spine">
@@ -571,6 +610,7 @@
                     <i class="fa {{sectionicon}} format-letstudy__book-icon" aria-hidden="true"></i>
                     {{/showsectionicon}}
                     <span class="format-letstudy__book-spine-title">{{{sectiontitle}}}</span>
+                    {{#islocked}}<i class="fa fa-lock format-letstudy__book-spine-lock" aria-hidden="true"></i>{{/islocked}}
                 </div>
                 <div class="format-letstudy__book-cover">
                     {{#hassectionimage}}
@@ -581,7 +621,8 @@
                         <i class="fa {{sectionicon}} format-letstudy__book-cover-icon" aria-hidden="true"></i>
                         {{/showsectionicon}}
                         <h3 class="format-letstudy__book-title">{{{sectiontitle}}}</h3>
-                        <span class="format-letstudy__book-count">{{#str}}activities, format_letstudy, {{activitycount}}{{/str}}</span>
+                        {{^islocked}}<span class="format-letstudy__book-count">{{#str}}activities, format_letstudy, {{activitycount}}{{/str}}</span>{{/islocked}}
+                        {{> format_letstudy/local/sectionstatus }}
                         {{#showprogress}}{{#progress_has_items}}
                         {{#iscircular}}
                         <div class="format-letstudy__progress-circular format-letstudy__progress-circular--sm">
@@ -615,7 +656,7 @@
     {{#islayoutpolaroid}}
     <div class="format-letstudy__polaroid" data-region="letstudy-polaroid">
         {{#sections}}
-        <a href="{{sectionurl}}" class="format-letstudy__pol-card {{#enableanimations}}format-letstudy__pol-card--animate{{/enableanimations}}"
+        <a {{#sectionurl}}href="{{sectionurl}}"{{/sectionurl}}{{^sectionurl}}aria-disabled="true"{{/sectionurl}} class="{{#islocked}}format-letstudy__section--locked {{/islocked}}{{#iscurrent}}format-letstudy__section--current {{/iscurrent}}format-letstudy__pol-card {{#enableanimations}}format-letstudy__pol-card--animate{{/enableanimations}}"
            data-sectionnum="{{num}}"
            {{#hassectioncolor}}style="--ls-section-color: {{sectioncolor}};"{{/hassectioncolor}}>
             <div class="format-letstudy__pol-pin"></div>
@@ -636,7 +677,8 @@
             </div>
             <div class="format-letstudy__pol-caption">
                 <h3 class="format-letstudy__pol-title">{{{sectiontitle}}}</h3>
-                <span class="format-letstudy__pol-count">{{#str}}activities, format_letstudy, {{activitycount}}{{/str}}</span>
+                {{^islocked}}<span class="format-letstudy__pol-count">{{#str}}activities, format_letstudy, {{activitycount}}{{/str}}</span>{{/islocked}}
+                {{> format_letstudy/local/sectionstatus }}
                 {{#showprogress}}{{#progress_has_items}}
                 {{#iscircular}}
                 <div class="format-letstudy__progress-circular format-letstudy__progress-circular--sm">
@@ -681,7 +723,8 @@
 
         {{! Activity-level Kanban board (only in Kanban layout, view mode) }}
         {{#islayoutkanban}}{{^isediting}}
-        <div class="format-letstudy__activity-kanban format-letstudy__kanban" data-region="letstudy-activity-kanban">
+        <div class="format-letstudy__activity-kanban format-letstudy__kanban" data-region="letstudy-activity-kanban"
+             data-states="{{activitystatesjson}}">
             <div class="format-letstudy__kanban-column format-letstudy__kanban-column--pending">
                 <div class="format-letstudy__kanban-header">
                     <span class="format-letstudy__kanban-indicator format-letstudy__kanban-indicator--pending"></span>

@@ -25,8 +25,9 @@
 namespace format_letstudy\output\courseformat;
 
 use core_courseformat\output\local\content as content_base;
+use format_letstudy\local\options;
+use format_letstudy\local\progress;
 use renderer_base;
-use completion_info;
 
 /**
  * Class to render the course content for the Letstudy format.
@@ -40,6 +41,9 @@ class content extends content_base {
      * @var bool Letstudy format has add section after each section.
      */
     protected $hasaddsection = true;
+
+    /** @var float Circumference of the circular progress ring (radius 36). */
+    protected const CIRCUMFERENCE = 226.19;
 
     /**
      * Get the name of the template to use for this templatable.
@@ -58,18 +62,18 @@ class content extends content_base {
      * @return \stdClass data context for a mustache template
      */
     public function export_for_template(renderer_base $output) {
-        global $DB, $PAGE, $USER;
+        global $PAGE, $USER;
 
         // Get format options BEFORE parent export to determine display mode.
         $format = $this->format;
         $course = $format->get_course();
         $formatoptions = $format->get_format_options();
+        $defaults = options::site_defaults();
+        $layout = options::clean_choice($formatoptions['sectionlayout'] ?? $defaults['sectionlayout'], options::LAYOUTS);
 
         // Load AMD modules (pass layout to JS for reliable detection).
         $PAGE->requires->js_call_amd('format_letstudy/mutations', 'init');
-        $PAGE->requires->js_call_amd('format_letstudy/letstudy', 'init', [
-            $formatoptions['sectionlayout'] ?? 'cards',
-        ]);
+        $PAGE->requires->js_call_amd('format_letstudy/letstudy', 'init', [$layout]);
 
         // Always force single-page display so section data includes activities (cmlist).
         // Our format handles navigation (cards/list link to section pages, tabs/timeline
@@ -83,27 +87,20 @@ class content extends content_base {
         // Restore original display setting.
         $course->coursedisplay = $originaldisplay;
 
-        // Add format settings to template data.
-        $data->sectionlayout = $formatoptions['sectionlayout'] ?? 'cards';
-        $data->cardcolumns = $formatoptions['cardcolumns'] ?? 3;
+        // Add format settings to template data. Values that go into attributes are cleaned again
+        // here, because older versions stored them without validation.
+        $data->sectionlayout = $layout;
+        $data->cardcolumns = options::clean_columns($formatoptions['cardcolumns'] ?? $defaults['cardcolumns']);
         $data->showprogress = !empty($formatoptions['showprogress']);
-        $data->progressstyle = $formatoptions['progressstyle'] ?? 'circular';
-        $data->brandcolor = $formatoptions['brandcolor'] ?? '#1E88E5';
-        $data->secondarycolor = $formatoptions['secondarycolor'] ?? '#FF6D00';
+        $data->progressstyle = options::clean_choice($formatoptions['progressstyle'] ?? '', options::PROGRESS_STYLES);
+        $data->brandcolor = options::clean_color($formatoptions['brandcolor'] ?? '') ?: $defaults['brandcolor'];
+        $data->secondarycolor = options::clean_color($formatoptions['secondarycolor'] ?? '') ?: $defaults['secondarycolor'];
         $data->enableanimations = !empty($formatoptions['enableanimations']);
-        $data->animationstyle = $formatoptions['animationstyle'] ?? 'fade';
+        $data->animationstyle = options::clean_choice($formatoptions['animationstyle'] ?? '', options::ANIMATIONS);
         $data->showsectionicon = !empty($formatoptions['showsectionicon']);
-        // Layout booleans for template.
-        $data->islayoutcards = ($data->sectionlayout === 'cards');
-        $data->islayouttabs = ($data->sectionlayout === 'tabs');
-        $data->islayoutlist = ($data->sectionlayout === 'list');
-        $data->islayouttimeline = ($data->sectionlayout === 'timeline');
-        $data->islayoutpath = ($data->sectionlayout === 'path');
-        $data->islayoutkanban = ($data->sectionlayout === 'kanban');
-        $data->islayoutmetro = ($data->sectionlayout === 'metro');
-        $data->islayoutmap = ($data->sectionlayout === 'map');
-        $data->islayoutbookshelf = ($data->sectionlayout === 'bookshelf');
-        $data->islayoutpolaroid = ($data->sectionlayout === 'polaroid');
+        foreach (options::LAYOUTS as $name) {
+            $data->{'islayout' . $name} = ($layout === $name);
+        }
 
         // Editing mode flag.
         $data->isediting = $PAGE->user_is_editing();
@@ -112,178 +109,98 @@ class content extends content_base {
         $data->iscircular = ($data->progressstyle === 'circular');
         $data->islinear = ($data->progressstyle === 'linear');
 
-        // Build a map of parent section number => delegated section numbers (for subsections).
         $modinfo = get_fast_modinfo($course);
-        $subsectionmap = []; // parent section num => [delegated section nums].
-        foreach ($modinfo->get_cms() as $cminfo) {
-            if ($cminfo->modname === 'subsection') {
-                $dsec = $DB->get_record('course_sections', [
-                    'course' => $course->id,
-                    'component' => 'mod_subsection',
-                    'itemid' => $cminfo->instance,
-                ]);
-                if ($dsec) {
-                    $subsectionmap[$cminfo->sectionnum][] = $dsec->section;
-                }
+        $progress = new progress($modinfo, $USER->id);
+        $calculateprogress = $data->showprogress || $data->islayoutkanban;
+
+        // Uploaded section images, loaded with a single query.
+        $coursecontext = \context_course::instance($course->id);
+        $images = [];
+        $fs = get_file_storage();
+        $files = $fs->get_area_files($coursecontext->id, 'format_letstudy', 'sectionimage', false, 'itemid, filepath, filename', false);
+        foreach ($files as $file) {
+            if (!isset($images[$file->get_itemid()])) {
+                $images[$file->get_itemid()] = $file;
             }
         }
 
-        // Calculate progress for each section.
-        // Always calculate for kanban (needs progress to determine column placement).
-        if ($data->showprogress || $data->islayoutkanban) {
-            $completioninfo = new completion_info($course);
-
-            if (!empty($data->sections)) {
-                foreach ($data->sections as &$sectiondata) {
-                    $sectionnum = $sectiondata->num ?? 0;
-                    if ($sectionnum == 0) {
-                        continue;
-                    }
-                    $sectioninfo = $modinfo->get_section_info($sectionnum);
-                    if (!$sectioninfo) {
-                        continue;
-                    }
-                    // Collect cmids from this section and all its delegated subsections.
-                    $allcmids = $modinfo->sections[$sectionnum] ?? [];
-                    if (!empty($subsectionmap[$sectionnum])) {
-                        foreach ($subsectionmap[$sectionnum] as $delegatednum) {
-                            $subcmids = $modinfo->sections[$delegatednum] ?? [];
-                            $allcmids = array_merge($allcmids, $subcmids);
-                        }
-                    }
-                    $total = 0;
-                    $completed = 0;
-                    foreach ($allcmids as $cmid) {
-                        $cm = $modinfo->get_cm($cmid);
-                        // Skip subsection modules themselves from completion count.
-                        if ($cm->modname === 'subsection') {
-                            continue;
-                        }
-                        if ($cm->completion != COMPLETION_TRACKING_NONE) {
-                            $total++;
-                            $completiondata = $completioninfo->get_data($cm, true, $USER->id);
-                            if (
-                                $completiondata->completionstate == COMPLETION_COMPLETE ||
-                                $completiondata->completionstate == COMPLETION_COMPLETE_PASS
-                            ) {
-                                $completed++;
-                            }
-                        }
-                    }
-                    $sectiondata->progress_total = $total;
-                    $sectiondata->progress_completed = $completed;
-                    $sectiondata->progress_percentage = ($total > 0) ? round(($completed / $total) * 100) : 0;
-                    $sectiondata->progress_has_items = ($total > 0);
-                    $sectiondata->progress_text = get_string('progressof', 'format_letstudy', [
-                        'completed' => $completed,
-                        'total' => $total,
-                    ]);
-                    // SVG dashoffset for circular progress (circumference = 2*pi*36 ≈ 226.2).
-                    $circumference = 226.2;
-                    $sectiondata->progress_dashoffset = $circumference - ($circumference * $sectiondata->progress_percentage / 100);
-                    $sectiondata->progress_circumference = $circumference;
-                    // Status booleans for path layout.
-                    $sectiondata->progress_complete = ($total > 0 && $sectiondata->progress_percentage == 100);
-                    $sectiondata->progress_inprogress = ($total > 0 && $completed > 0 && $sectiondata->progress_percentage < 100);
-                    $sectiondata->progress_pending = ($total == 0 || $completed == 0);
-                }
-                unset($sectiondata);
-            }
-        }
-
-        // Separate section 0 (General) from other sections and add icons/colors/urls.
+        // Separate section 0 (General) from other sections and add icons/colors/urls/progress.
         $generalsection = null;
         $coursesections = [];
-        if (!empty($data->sections)) {
-            $defaulticons = ['fa-book', 'fa-flask', 'fa-graduation-cap', 'fa-pencil', 'fa-star',
-                'fa-lightbulb-o', 'fa-cogs', 'fa-trophy', 'fa-puzzle-piece', 'fa-rocket'];
-            $firstfound = false;
-            foreach ($data->sections as &$sectiondata) {
-                $sectionnum = $sectiondata->num ?? 0;
-                if ($sectionnum == 0) {
-                    $generalsection = $sectiondata;
-                    continue;
-                }
+        $defaulticons = ['fa-book', 'fa-flask', 'fa-graduation-cap', 'fa-pencil', 'fa-star',
+            'fa-lightbulb-o', 'fa-cogs', 'fa-trophy', 'fa-puzzle-piece', 'fa-rocket'];
+        $firstfound = false;
+        foreach ($data->sections ?? [] as $sectiondata) {
+            $sectionnum = (int)($sectiondata->num ?? 0);
+            if ($sectionnum == 0) {
+                $generalsection = $sectiondata;
+                continue;
+            }
+            $sectioninfo = $modinfo->get_section_info($sectionnum);
+            if (!$sectioninfo) {
+                continue;
+            }
 
-                // Section format options (icon, color, image).
-                $sectionoptions = $format->get_format_options($sectionnum);
-                $sectiondata->sectionicon = !empty($sectionoptions['sectionicon'])
-                    ? $sectionoptions['sectionicon']
-                    : ($defaulticons[($sectionnum - 1) % count($defaulticons)] ?? 'fa-folder');
-                $sectiondata->sectioncolor = !empty($sectionoptions['sectioncolor'])
-                    ? $sectionoptions['sectioncolor']
-                    : '';
-                $sectiondata->hassectioncolor = !empty($sectiondata->sectioncolor);
-                // Section image: check uploaded file first, then URL fallback.
-                $coursecontext = \context_course::instance($course->id);
-                $fs = get_file_storage();
-                $sectioninfoobj = $modinfo->get_section_info($sectionnum);
-                $imgfiles = $fs->get_area_files(
+            // Section format options (icon, color, image).
+            $sectionoptions = $format->get_format_options($sectioninfo);
+            $icon = options::clean_icon($sectionoptions['sectionicon'] ?? '');
+            $sectiondata->sectionicon = $icon ?: $defaulticons[($sectionnum - 1) % count($defaulticons)];
+            $sectiondata->sectioncolor = options::clean_color($sectionoptions['sectioncolor'] ?? '');
+            $sectiondata->hassectioncolor = ($sectiondata->sectioncolor !== '');
+
+            // Section image: uploaded file first, then URL fallback.
+            $sectiondata->sectionimage = '';
+            if (isset($images[$sectioninfo->id])) {
+                $file = $images[$sectioninfo->id];
+                $sectiondata->sectionimage = options::escape_css_url(\moodle_url::make_pluginfile_url(
                     $coursecontext->id,
                     'format_letstudy',
                     'sectionimage',
-                    $sectioninfoobj->id,
-                    'sortorder, id',
-                    false
-                );
-                if ($imgfiles) {
-                    $imgfile = reset($imgfiles);
-                    $sectiondata->sectionimage = \moodle_url::make_pluginfile_url(
-                        $coursecontext->id,
-                        'format_letstudy',
-                        'sectionimage',
-                        $sectioninfoobj->id,
-                        $imgfile->get_filepath(),
-                        $imgfile->get_filename()
-                    )->out(false);
-                    $sectiondata->hassectionimage = true;
-                } else if (!empty($sectionoptions['sectionimage'])) {
-                    $sectiondata->sectionimage = $sectionoptions['sectionimage'];
-                    $sectiondata->hassectionimage = true;
-                } else {
-                    $sectiondata->sectionimage = '';
-                    $sectiondata->hassectionimage = false;
-                }
-
-                // Section URL (link to section page).
-                $sectioninfo = $modinfo->get_section_info($sectionnum);
-                if ($sectioninfo) {
-                    $sectiondata->sectionurl = (new \moodle_url('/course/section.php', ['id' => $sectioninfo->id]))->out(false);
-                } else {
-                    $sectiondata->sectionurl = '#';
-                }
-
-                // Section title.
-                $sectiondata->sectiontitle = $format->get_section_name($sectionnum);
-
-                // Activity count (include delegated subsection activities).
-                $allsecmods = $modinfo->sections[$sectionnum] ?? [];
-                if (!empty($subsectionmap[$sectionnum])) {
-                    foreach ($subsectionmap[$sectionnum] as $delegatednum) {
-                        $subcmids = $modinfo->sections[$delegatednum] ?? [];
-                        $allsecmods = array_merge($allsecmods, $subcmids);
-                    }
-                }
-                $visiblecount = 0;
-                foreach ($allsecmods as $cmid) {
-                    $cm = $modinfo->get_cm($cmid);
-                    if ($cm->uservisible && $cm->modname !== 'subsection') {
-                        $visiblecount++;
-                    }
-                }
-                $sectiondata->activitycount = $visiblecount;
-
-                $sectiondata->sectionindex = $sectionnum - 1;
-                $sectiondata->isfirstsection = !$firstfound;
-                $firstfound = true;
-                $coursesections[] = $sectiondata;
+                    $sectioninfo->id,
+                    $file->get_filepath(),
+                    $file->get_filename()
+                )->out(false));
+            } else if (!empty($sectionoptions['sectionimage'])) {
+                $sectiondata->sectionimage = options::clean_image_url($sectionoptions['sectionimage']);
             }
-            unset($sectiondata);
+            $sectiondata->hassectionimage = ($sectiondata->sectionimage !== '');
+
+            // Access, visibility and highlight status.
+            $this->add_section_status($sectiondata, $sectioninfo);
+
+            // Section URL (link to section page). Sections the user cannot enter get no link,
+            // because section.php would only redirect back to the course with an error.
+            $sectiondata->sectionurl = $sectiondata->islocked
+                ? ''
+                : (new \moodle_url('/course/section.php', ['id' => $sectioninfo->id]))->out(false);
+
+            // Section title and activity count (including subsection activities).
+            $sectiondata->sectiontitle = $format->get_section_name($sectioninfo);
+            $sectiondata->activitycount = $progress->get_activity_count($sectionnum);
+
+            if ($calculateprogress) {
+                $this->add_section_progress($sectiondata, $progress->get_section_progress($sectionnum));
+            }
+
+            $sectiondata->sectionindex = $sectionnum - 1;
+            $sectiondata->isfirstsection = !$firstfound;
+            $firstfound = true;
+            $coursesections[] = $sectiondata;
         }
 
         // Set separated sections.
         $data->initialsection = $generalsection;
         $data->sections = $coursesections;
+
+        // Completion state of the tracked activities, used to update the progress without a page reload.
+        $data->progressjson = $data->showprogress ? json_encode((object)$progress->get_tracked_states()) : '';
+
+        // Activity states for the activity-level Kanban board of the section page.
+        if ($data->islayoutkanban && $format->get_sectionid()) {
+            $pagesection = $modinfo->get_section_info_by_id($format->get_sectionid());
+            $states = $pagesection ? $progress->get_activity_states($pagesection->section) : [];
+            $data->activitystatesjson = json_encode((object)$states);
+        }
 
         // Group sections for kanban layout.
         if ($data->islayoutkanban) {
@@ -308,5 +225,60 @@ class content extends content_base {
         }
 
         return $data;
+    }
+
+    /**
+     * Adds the access, visibility and highlight flags of a section to its template data.
+     *
+     * @param \stdClass $sectiondata
+     * @param \section_info $sectioninfo
+     */
+    protected function add_section_status(\stdClass $sectiondata, \section_info $sectioninfo): void {
+        $course = $this->format->get_course();
+
+        // The user cannot enter the section (restricted, or hidden and shown as not available).
+        $sectiondata->islocked = !$sectioninfo->uservisible;
+        // The section has access restrictions (teachers also see them when they can enter).
+        $sectiondata->hasrestrictions = !empty($sectioninfo->availableinfo);
+        // Hidden from students, as seen by teachers.
+        $sectiondata->ishiddenfromstudents = !$sectioninfo->visible && $sectioninfo->uservisible;
+        $sectiondata->iscurrent = $this->format->is_section_current($sectioninfo);
+
+        $text = '';
+        if ($sectiondata->hasrestrictions) {
+            $text = \core_availability\info::format_info($sectioninfo->availableinfo, $course);
+            $text = trim(preg_replace('/\s+/u', ' ', strip_tags($text)));
+        }
+        if ($text === '' && $sectiondata->islocked) {
+            $text = get_string('notavailable');
+        }
+        $sectiondata->availabilitytext = $text;
+        $sectiondata->hasstatus = $sectiondata->islocked || $sectiondata->hasrestrictions
+            || $sectiondata->ishiddenfromstudents || $sectiondata->iscurrent;
+    }
+
+    /**
+     * Adds the progress values of a section to its template data.
+     *
+     * @param \stdClass $sectiondata
+     * @param array $values with the keys total, completed and percentage
+     */
+    protected function add_section_progress(\stdClass $sectiondata, array $values): void {
+        ['total' => $total, 'completed' => $completed, 'percentage' => $percentage] = $values;
+        $sectiondata->progress_total = $total;
+        $sectiondata->progress_completed = $completed;
+        $sectiondata->progress_percentage = $percentage;
+        $sectiondata->progress_has_items = ($total > 0);
+        $sectiondata->progress_text = get_string('progressof', 'format_letstudy', [
+            'completed' => $completed,
+            'total' => $total,
+        ]);
+        // SVG dashoffset for circular progress (circumference = 2 * pi * 36).
+        $sectiondata->progress_circumference = self::CIRCUMFERENCE;
+        $sectiondata->progress_dashoffset = round(self::CIRCUMFERENCE * (100 - $percentage) / 100, 2);
+        // Status booleans for the path, map and kanban layouts.
+        $sectiondata->progress_complete = ($total > 0 && $completed == $total);
+        $sectiondata->progress_inprogress = ($completed > 0 && $completed < $total);
+        $sectiondata->progress_pending = ($completed == 0);
     }
 }

@@ -1,0 +1,102 @@
+# Continuous integration for the Letstudy course format, using moodle-plugin-ci (https://moodlehq.github.io/moodle-plugin-ci/).
+# Runs for merge requests, the main branch and tags, on every Moodle version the plugin supports.
+
+stages:
+  - test
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_COMMIT_TAG
+
+.moodle-plugin-ci:
+  stage: test
+  image: moodlehq/moodle-php-apache:$PHP_VERSION
+  variables:
+    PHP_VERSION: "8.3"
+  before_script:
+    - apt-get update -qq && apt-get install -yqq --no-install-recommends git unzip curl ca-certificates postgresql-client > /dev/null
+    - curl -fsSL https://deb.nodesource.com/setup_22.x | bash - > /dev/null && apt-get install -yqq nodejs > /dev/null
+    - curl -sS https://getcomposer.org/installer | php -- --quiet --install-dir=/usr/local/bin --filename=composer
+    - mkdir -p /ci && cp -a "$CI_PROJECT_DIR" /ci/plugin && cd /ci
+    - composer create-project -n --no-dev --prefer-dist moodlehq/moodle-plugin-ci ci ^4
+    - export PATH="/ci/ci/bin:/ci/ci/vendor/bin:$PATH"
+    - moodle-plugin-ci install --plugin ./plugin --db-host db --db-user "$DB_USER"
+  script:
+    - moodle-plugin-ci phplint
+    - moodle-plugin-ci validate
+    - moodle-plugin-ci savepoints
+    - moodle-plugin-ci phpunit --fail-on-warning
+
+.pgsql:
+  services:
+    - name: postgres:17
+      alias: db
+  variables:
+    DB: pgsql
+    DB_USER: postgres
+    POSTGRES_USER: postgres
+    POSTGRES_HOST_AUTH_METHOD: trust
+
+.mariadb:
+  services:
+    - name: mariadb:11.4
+      alias: db
+      command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+  variables:
+    DB: mariadb
+    DB_USER: root
+    MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: "yes"
+
+moodle 4.5 postgresql php 8.1:
+  extends: [.moodle-plugin-ci, .pgsql]
+  variables:
+    MOODLE_BRANCH: MOODLE_405_STABLE
+    PHP_VERSION: "8.1"
+
+moodle 4.5 mariadb:
+  extends: [.moodle-plugin-ci, .mariadb]
+  variables:
+    MOODLE_BRANCH: MOODLE_405_STABLE
+
+moodle 5.0 postgresql:
+  extends: [.moodle-plugin-ci, .pgsql]
+  variables:
+    MOODLE_BRANCH: MOODLE_500_STABLE
+
+moodle 5.1 postgresql:
+  extends: [.moodle-plugin-ci, .pgsql]
+  variables:
+    MOODLE_BRANCH: MOODLE_501_STABLE
+
+moodle 5.2 postgresql:
+  extends: [.moodle-plugin-ci, .pgsql]
+  variables:
+    MOODLE_BRANCH: MOODLE_502_STABLE
+
+moodle 5.3 postgresql:
+  extends: [.moodle-plugin-ci, .pgsql]
+  variables:
+    MOODLE_BRANCH: MOODLE_503_STABLE
+
+moodle 5.3 mariadb php 8.4:
+  extends: [.moodle-plugin-ci, .mariadb]
+  variables:
+    MOODLE_BRANCH: MOODLE_503_STABLE
+    PHP_VERSION: "8.4"
+
+# Coding style, PHPDoc, templates and JavaScript. Reported without blocking, as in the other Letstudy plugins.
+code quality:
+  extends: [.moodle-plugin-ci, .pgsql]
+  variables:
+    MOODLE_BRANCH: MOODLE_503_STABLE
+  allow_failure: true
+  script:
+    - apt-get install -yqq --no-install-recommends default-jre-headless > /dev/null
+    - status=0
+    - moodle-plugin-ci phpcs --max-warnings 0 || status=1
+    - moodle-plugin-ci phpdoc || status=1
+    - moodle-plugin-ci mustache || status=1
+    - moodle-plugin-ci grunt --max-lint-warnings 0 || status=1
+    - exit $status

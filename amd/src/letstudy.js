@@ -16,13 +16,16 @@
 /**
  * Main Letstudy course format module.
  *
- * Handles tab switching and progress bar updates on activity completion.
- * Uses event delegation to work with Moodle's reactive course editor.
+ * Handles tab switching, live progress updates on manual completion and the
+ * activity-level Kanban board. Uses event delegation to work with Moodle's
+ * reactive course editor.
  *
  * @module     format_letstudy/letstudy
  * @copyright  2026 Letstudy Group
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+
+import CourseEvents from 'core_course/events';
 
 /**
  * Initialize the tabs functionality using event delegation.
@@ -100,179 +103,112 @@ const initTabs = (container) => {
     });
 };
 
+/** @var {number} Circumference of the circular progress ring (radius 36), same value as the server. */
+const CIRCUMFERENCE = 226.19;
+
+/** @var {boolean} Whether the document level listeners were already added. */
+let listenersAdded = false;
+
 /**
- * Update progress indicators after a completion toggle without page reload.
- * Finds the section containing the toggled activity and recalculates the progress.
+ * Parse a JSON data attribute.
  *
- * @param {HTMLElement} toggle The completion toggle button that was clicked.
+ * @param {HTMLElement|null} element
+ * @param {string} name the dataset key
+ * @return {Object|null}
  */
-const updateProgress = (toggle) => {
-    // Find the section containing this activity.
-    const section = toggle.closest('[data-sectionnum], [data-number]');
-    if (!section) {
-        return;
+const readJson = (element, name) => {
+    if (!element || !element.dataset[name]) {
+        return null;
     }
-    const sectionNum = section.dataset.sectionnum || section.dataset.number;
-
-    // Wait for Moodle AJAX to complete the toggle.
-    setTimeout(() => {
-        // Count completed/total in this section.
-        const allToggles = section.querySelectorAll(
-            '[data-action="toggle-manual-completion"], .togglecompletion'
-        );
-        let total = 0;
-        let completed = 0;
-        allToggles.forEach((btn) => {
-            total++;
-            // After toggle, Moodle updates data-toggletype: "manual:mark" = not done, "manual:undo" = done.
-            if (btn.dataset.toggletype === 'manual:undo' ||
-                btn.classList.contains('btn-subtle-success') ||
-                btn.querySelector('.fa-check')) {
-                completed++;
-            }
-        });
-
-        if (total === 0) {
-            return;
-        }
-
-        const percentage = Math.round((completed / total) * 100);
-
-        // Update all progress indicators for this section number.
-        const container = document.querySelector('.format-letstudy');
-        if (!container) {
-            return;
-        }
-
-        // Update linear progress bars.
-        const fills = container.querySelectorAll(
-            '[data-sectionnum="' + sectionNum + '"] .format-letstudy__progress-bar-fill'
-        );
-        fills.forEach((fill) => {
-            fill.style.width = percentage + '%';
-        });
-
-        // Update percentage labels.
-        const labels = container.querySelectorAll(
-            '[data-sectionnum="' + sectionNum + '"] .format-letstudy__progress-label'
-        );
-        labels.forEach((label) => {
-            label.textContent = percentage + '%';
-        });
-
-        // Update card progress.
-        const cardLabels = container.querySelectorAll(
-            '[data-sectionnum="' + sectionNum + '"] .format-letstudy__card-progress .format-letstudy__progress-label'
-        );
-        cardLabels.forEach((label) => {
-            label.textContent = percentage + '%';
-        });
-
-        // Update circular SVG progress.
-        const circumference = 226.2;
-        const offset = circumference - (circumference * percentage / 100);
-        const svgFills = container.querySelectorAll(
-            '[data-sectionnum="' + sectionNum + '"] .format-letstudy__progress-fill'
-        );
-        svgFills.forEach((circle) => {
-            circle.setAttribute('stroke-dashoffset', offset);
-        });
-
-        // Update progress text in circular indicators.
-        const progressTexts = container.querySelectorAll(
-            '[data-sectionnum="' + sectionNum + '"] .format-letstudy__progress-text'
-        );
-        progressTexts.forEach((text) => {
-            text.textContent = percentage + '%';
-        });
-
-        // Update tab badges.
-        const tabBadges = container.querySelectorAll(
-            '.format-letstudy__tab[data-target="' + sectionNum + '"] .format-letstudy__tab-badge'
-        );
-        tabBadges.forEach((badge) => {
-            badge.textContent = percentage + '%';
-        });
-
-        // Update timeline badges.
-        const timelineBadges = container.querySelectorAll(
-            '[data-sectionnum="' + sectionNum + '"] .format-letstudy__timeline-badge'
-        );
-        timelineBadges.forEach((badge) => {
-            badge.textContent = percentage + '%';
-        });
-
-        // Update card back progress text.
-        const backProgress = container.querySelectorAll(
-            '[data-sectionnum="' + sectionNum + '"] .format-letstudy__card-back-progress'
-        );
-        backProgress.forEach((el) => {
-            el.textContent = percentage + '%';
-        });
-    }, 1000);
+    try {
+        return JSON.parse(element.dataset[name]);
+    } catch (e) {
+        return null;
+    }
 };
 
 /**
- * Initialize progress watcher - updates progress without page reload.
+ * Set the text of all elements matching the selector.
+ *
+ * @param {HTMLElement} root
+ * @param {string} selector
+ * @param {string} text
  */
-const initProgressWatcher = () => {
-    document.addEventListener('click', (e) => {
-        const toggle = e.target.closest(
-            '[data-action="toggle-manual-completion"], .togglecompletion'
-        );
-        if (!toggle) {
-            return;
-        }
-        updateProgress(toggle);
+const setText = (root, selector, text) => {
+    root.querySelectorAll(selector).forEach((el) => {
+        el.textContent = text;
     });
 };
 
 /**
- * Determine the completion state of a single activity element.
+ * Update every progress indicator of one section.
  *
- * @param {HTMLElement} activityEl The .activity element.
- * @return {string} 'complete', 'inprogress', or 'pending'.
+ * @param {HTMLElement} container The format container element.
+ * @param {number} sectionNum
+ * @param {number} percentage
  */
-const getActivityState = (activityEl) => {
-    // Manual completion: toggle button present.
-    const toggle = activityEl.querySelector(
-        '[data-action="toggle-manual-completion"], .togglecompletion'
-    );
-    if (toggle) {
-        // "manual:undo" means activity IS complete (button would undo it).
-        if (toggle.dataset.toggletype === 'manual:undo') {
-            return 'complete';
+const renderSectionProgress = (container, sectionNum, percentage) => {
+    const label = percentage + '%';
+    const offset = String(Math.round(CIRCUMFERENCE * (100 - percentage)) / 100);
+    container.querySelectorAll('[data-sectionnum="' + sectionNum + '"]').forEach((section) => {
+        section.querySelectorAll('.format-letstudy__progress-bar-fill').forEach((fill) => {
+            fill.style.width = label;
+        });
+        section.querySelectorAll('.format-letstudy__progress-fill').forEach((circle) => {
+            circle.setAttribute('stroke-dashoffset', offset);
+        });
+        setText(section, '.format-letstudy__progress-label', label);
+        setText(section, '.format-letstudy__progress-text', label);
+        setText(section, '.format-letstudy__timeline-badge', label);
+        setText(section, '.format-letstudy__card-back-progress', label);
+    });
+    setText(container, '.format-letstudy__tab[data-target="' + sectionNum + '"] .format-letstudy__tab-badge', label);
+};
+
+/**
+ * Initialize the live progress updates.
+ *
+ * The server renders the completion state of every tracked activity in data-progress.
+ * When the student toggles a manual completion, core dispatches an event with the new
+ * state; the section percentages are recalculated from that data, so activities with
+ * automatic completion are counted too.
+ *
+ * @param {HTMLElement} container The format container element.
+ */
+const initProgress = (container) => {
+    const states = readJson(container, 'progress');
+    if (!states) {
+        return;
+    }
+    document.addEventListener(CourseEvents.manualCompletionToggled, (e) => {
+        const detail = e.detail || {};
+        const cm = states[detail.cmid];
+        if (!cm) {
+            return;
         }
-        // Green success button also means complete.
-        if (toggle.classList.contains('btn-subtle-success') || toggle.querySelector('.fa-check')) {
-            return 'complete';
+        // Completing an activity can unlock other activities or sections: reload to show them.
+        if (detail.withAvailability === '1' || detail.withAvailability === true) {
+            window.location.reload();
+            return;
         }
-        // Has toggle but not complete → in progress (student has started interacting).
-        return 'pending';
-    }
-
-    // Auto-completion indicators (badges/icons set by Moodle).
-    if (activityEl.querySelector('.completion_complete, .completion-complete')) {
-        return 'complete';
-    }
-    if (activityEl.querySelector('.completion_incomplete, .completion-incomplete')) {
-        return 'pending';
-    }
-
-    // Check for data attribute completion state.
-    const completionState = activityEl.dataset.completionState || activityEl.dataset.completion;
-    if (completionState === '1' || completionState === 'complete') {
-        return 'complete';
-    }
-
-    // No completion tracking at all → pending.
-    return 'pending';
+        cm.c = detail.completed ? 1 : 0;
+        let total = 0;
+        let completed = 0;
+        Object.values(states).forEach((item) => {
+            if (item.s === cm.s) {
+                total++;
+                completed += item.c;
+            }
+        });
+        renderSectionProgress(container, cm.s, total ? Math.round(completed * 100 / total) : 0);
+    });
 };
 
 /**
  * Initialize activity-level Kanban on single section pages.
- * Moves activity elements from the standard list into kanban columns.
- * Uses retry mechanism because Moodle 5.0 reactive components render activities after page load.
+ *
+ * Moves the activity elements from the standard list into the kanban columns, using the
+ * completion states calculated on the server (data-states on the board).
  *
  * @param {HTMLElement} container The format container element.
  */
@@ -281,51 +217,33 @@ const initActivityKanban = (container) => {
     if (!kanbanBoard) {
         return;
     }
-
-    const colPending = kanbanBoard.querySelector('[data-kanban-col="pending"]');
-    const colInprogress = kanbanBoard.querySelector('[data-kanban-col="inprogress"]');
-    const colComplete = kanbanBoard.querySelector('[data-kanban-col="complete"]');
-
-    if (!colPending || !colInprogress || !colComplete) {
+    const states = readJson(kanbanBoard, 'states') || {};
+    const columns = {
+        pending: kanbanBoard.querySelector('[data-kanban-col="pending"]'),
+        inprogress: kanbanBoard.querySelector('[data-kanban-col="inprogress"]'),
+        complete: kanbanBoard.querySelector('[data-kanban-col="complete"]'),
+    };
+    if (!columns.pending || !columns.inprogress || !columns.complete) {
         return;
     }
 
     /**
-     * Find activities in the section using broad selectors.
-     * @return {NodeList} The activity elements found.
+     * Find the activities of the section (including the ones already moved into the board).
+     *
+     * @return {HTMLElement[]}
      */
-    const findActivities = () => {
-        return container.querySelectorAll(
-            '.format-letstudy__sections--single .activity[data-for="cmitem"], ' +
-            '.format-letstudy__sections--single .activity[data-id], ' +
-            '.format-letstudy__sections--single li.activity'
-        );
-    };
+    const findActivities = () => Array.from(container.querySelectorAll(
+        '.format-letstudy__sections--single li.activity[data-id], ' +
+        '[data-region="letstudy-activity-kanban"] li.activity[data-id]'
+    )).filter((activity) => !activity.parentElement.closest('li.activity'));
 
     /**
-     * Find the cmlist container.
-     * @return {HTMLElement|null} The cmlist element.
+     * Sort the activities into the kanban columns.
      */
-    const findCmList = () => {
-        return container.querySelector(
-            '.format-letstudy__sections--single [data-for="cmlist"], ' +
-            '.format-letstudy__sections--single .section .content ul'
-        );
-    };
-
-    /**
-     * Sort all activities into kanban columns.
-     * @param {NodeList} activities The activity elements.
-     */
-    const sortActivities = (activities) => {
-        let pendingCount = 0;
-        let inprogressCount = 0;
-        let completeCount = 0;
-
-        activities.forEach((activity) => {
-            const state = getActivityState(activity);
-
-            // Create a card wrapper for the activity.
+    const sortActivities = () => {
+        const counts = {pending: 0, inprogress: 0, complete: 0};
+        findActivities().forEach((activity) => {
+            const state = columns[states[activity.dataset.id]] ? states[activity.dataset.id] : 'pending';
             let card = activity.closest('.format-letstudy__kanban-activity-card');
             if (!card) {
                 card = document.createElement('div');
@@ -333,125 +251,59 @@ const initActivityKanban = (container) => {
                 activity.parentNode.insertBefore(card, activity);
                 card.appendChild(activity);
             }
-
-            // Remove column-state classes.
             card.classList.remove(
                 'format-letstudy__kanban-activity-card--pending',
                 'format-letstudy__kanban-activity-card--inprogress',
                 'format-letstudy__kanban-activity-card--complete'
             );
             card.classList.add('format-letstudy__kanban-activity-card--' + state);
-
-            // Move card to appropriate column.
-            if (state === 'complete') {
-                colComplete.appendChild(card);
-                completeCount++;
-            } else if (state === 'inprogress') {
-                colInprogress.appendChild(card);
-                inprogressCount++;
-            } else {
-                colPending.appendChild(card);
-                pendingCount++;
-            }
+            columns[state].appendChild(card);
+            counts[state]++;
         });
-
-        // Update counts.
-        const countPending = kanbanBoard.querySelector('[data-kanban-count="pending"]');
-        const countInprogress = kanbanBoard.querySelector('[data-kanban-count="inprogress"]');
-        const countComplete = kanbanBoard.querySelector('[data-kanban-count="complete"]');
-        if (countPending) {
-            countPending.textContent = pendingCount;
-        }
-        if (countInprogress) {
-            countInprogress.textContent = inprogressCount;
-        }
-        if (countComplete) {
-            countComplete.textContent = completeCount;
-        }
+        Object.keys(counts).forEach((state) => {
+            setText(kanbanBoard, '[data-kanban-count="' + state + '"]', String(counts[state]));
+        });
     };
 
     /**
-     * Set up the kanban board once activities are found.
-     * @param {NodeList} activities The activity elements.
+     * Sort the activities and hide the now empty standard list.
      */
-    const setupKanban = (activities) => {
-        // Initial sort.
-        sortActivities(activities);
-
-        // Hide the original cmlist container (now empty).
-        const cmList = findCmList();
-        if (cmList) {
-            cmList.style.display = 'none';
-        }
-
-        // Watch for completion toggles and re-sort after Moodle AJAX completes.
-        kanbanBoard.addEventListener('click', (e) => {
-            const toggle = e.target.closest(
-                '[data-action="toggle-manual-completion"], .togglecompletion'
-            );
-            if (toggle) {
-                setTimeout(() => {
-                    const freshActivities = findActivities();
-                    sortActivities(freshActivities);
-                }, 1200);
+    const setup = () => {
+        sortActivities();
+        container.querySelectorAll('.format-letstudy__sections--single [data-for="cmlist"]').forEach((list) => {
+            if (!list.closest('[data-region="letstudy-activity-kanban"]')) {
+                list.style.display = 'none';
             }
         });
-
-        // Watch for Moodle reactive state changes (MutationObserver on activities).
-        const completionObserver = new MutationObserver(() => {
-            const freshActivities = findActivities();
-            sortActivities(freshActivities);
-        });
-        activities.forEach((activity) => {
-            completionObserver.observe(activity, {
-                attributes: true,
-                attributeFilter: ['data-completion', 'data-completionstate', 'class'],
-                subtree: true,
-            });
+        document.addEventListener(CourseEvents.manualCompletionToggled, (e) => {
+            const detail = e.detail || {};
+            if (!detail.cmid) {
+                return;
+            }
+            states[detail.cmid] = detail.completed ? 'complete' : 'pending';
+            sortActivities();
         });
     };
 
-    // Try to find activities immediately.
-    let activities = findActivities();
-    if (activities.length > 0) {
-        setupKanban(activities);
+    if (findActivities().length > 0) {
+        setup();
         return;
     }
 
-    // Activities not yet rendered (Moodle reactive components render async).
-    // Watch the section list container for children being added.
+    // The activities are not in the page yet (rendered by the reactive editor): wait for them.
     const sectionList = container.querySelector('.format-letstudy__sections--single');
     if (!sectionList) {
         return;
     }
-
-    let retryCount = 0;
-    const maxRetries = 30;
-
-    const retryFind = () => {
-        activities = findActivities();
-        if (activities.length > 0) {
-            setupKanban(activities);
-            return;
-        }
-        retryCount++;
-        if (retryCount < maxRetries) {
-            setTimeout(retryFind, 300);
-        }
-    };
-
-    // Also use MutationObserver for faster detection.
-    const domObserver = new MutationObserver(() => {
-        activities = findActivities();
-        if (activities.length > 0) {
-            domObserver.disconnect();
-            setupKanban(activities);
+    const observer = new MutationObserver(() => {
+        if (findActivities().length > 0) {
+            observer.disconnect();
+            setup();
         }
     });
-    domObserver.observe(sectionList, {childList: true, subtree: true});
-
-    // Start retry as fallback.
-    setTimeout(retryFind, 300);
+    observer.observe(sectionList, {childList: true, subtree: true});
+    // Stop waiting after 10 seconds (empty section).
+    setTimeout(() => observer.disconnect(), 10000);
 };
 
 /**
@@ -462,7 +314,8 @@ const initActivityKanban = (container) => {
 export const init = (layout) => {
     // Ensure DOM is ready.
     const run = () => {
-        const container = document.querySelector('.format-letstudy');
+        // The body also has the format-letstudy class (added by Moodle): select the format container.
+        const container = document.querySelector('div.format-letstudy[data-layout]');
         if (!container) {
             return;
         }
@@ -475,16 +328,22 @@ export const init = (layout) => {
             ) || [])[1]
             || 'cards';
 
-        if (activeLayout === 'tabs') {
+        if (activeLayout === 'tabs' && !listenersAdded) {
             initTabs(container);
         }
+
+        // The format JS is required once per rendered content; add the listeners only once.
+        if (listenersAdded) {
+            return;
+        }
+        listenersAdded = true;
 
         // Activity-level Kanban on single section pages.
         // Always call - the function self-checks for the kanban board element.
         initActivityKanban(container);
 
-        // Watch for completion changes to auto-update progress.
-        initProgressWatcher();
+        // Update the section progress when a manual completion is toggled.
+        initProgress(container);
     };
 
     if (document.readyState === 'loading') {

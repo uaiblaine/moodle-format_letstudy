@@ -67,7 +67,7 @@ class stateactions extends stateactions_base {
             return;
         }
 
-        course_set_marker($course->id, $section->section);
+        \format_letstudy::set_marker($course->id, (int)$section->section);
         $updates->add_section_put($section->id);
         if ($previousmarker) {
             $section = $modinfo->get_section_info($previousmarker);
@@ -99,9 +99,11 @@ class stateactions extends stateactions_base {
 
         $modinfo = get_fast_modinfo($course);
         $previousmarker = $DB->get_field("course", "marker", ['id' => $course->id]);
-        course_set_marker($course->id, 0);
-        $section = $modinfo->get_section_info($previousmarker, MUST_EXIST);
-        $updates->add_section_put($section->id);
+        \format_letstudy::set_marker($course->id, 0);
+        if ($previousmarker) {
+            $section = $modinfo->get_section_info($previousmarker, MUST_EXIST);
+            $updates->add_section_put($section->id);
+        }
 
         foreach ($ids as $sectionid) {
             $section = $modinfo->get_section_info_by_id($sectionid, MUST_EXIST);

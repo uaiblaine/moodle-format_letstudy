@@ -78,6 +78,30 @@ class restore_format_letstudy_plugin extends restore_format_plugin {
     }
 
     /**
+     * Defines the section structure, so that the section images can be restored.
+     *
+     * @return restore_path_element[]
+     */
+    public function define_section_plugin_structure() {
+        return [new restore_path_element('letstudysection', $this->get_pathfor('/'))];
+    }
+
+    /**
+     * Nothing to store: the section options are restored by core.
+     *
+     * @param array|stdClass $data
+     */
+    public function process_letstudysection($data) {
+    }
+
+    /**
+     * Restores the uploaded section image, mapped to the new section id.
+     */
+    public function after_execute_section() {
+        $this->add_related_files('format_letstudy', 'sectionimage', 'course_section');
+    }
+
+    /**
      * Executed after course restore is complete.
      *
      * @return void

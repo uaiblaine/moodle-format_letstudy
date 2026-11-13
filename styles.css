@@ -3125,3 +3125,133 @@
     }
 }
 
+
+/* ============================================================
+   SECTION STATUS - current section, hidden, access restrictions
+   ============================================================ */
+.format-letstudy__status {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: inherit;
+    gap: 0.35rem;
+    margin-top: 0.4rem;
+}
+
+.format-letstudy__badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    line-height: 1.4;
+    color: #fff;
+    background: rgba(33, 37, 41, 0.85);
+    white-space: nowrap;
+}
+
+.format-letstudy__badge--current {
+    background: var(--ls-accent);
+}
+
+.format-letstudy__badge--hidden {
+    background: #5c636a;
+}
+
+.format-letstudy__badge--restricted {
+    background: rgba(33, 37, 41, 0.85);
+}
+
+.format-letstudy__availability {
+    display: block;
+    margin-top: 0.35rem;
+    font-size: 0.78rem;
+    line-height: 1.35;
+    color: var(--ls-text-muted);
+}
+
+/* Layouts with dark or coloured backgrounds. */
+.format-letstudy__card .format-letstudy__availability,
+.format-letstudy__metro-tile .format-letstudy__availability {
+    color: rgba(255, 255, 255, 0.9);
+}
+
+/* Sections the user cannot enter: no link, muted look. */
+.format-letstudy a[aria-disabled="true"] {
+    cursor: not-allowed;
+}
+
+.format-letstudy__section--locked .format-letstudy__card-front,
+.format-letstudy__section--locked .format-letstudy__metro-img,
+.format-letstudy__section--locked .format-letstudy__book-img,
+.format-letstudy__section--locked .format-letstudy__pol-img,
+.format-letstudy__section--locked .format-letstudy__map-card-img {
+    filter: grayscale(0.7);
+}
+
+.format-letstudy__list-item.format-letstudy__section--locked,
+.format-letstudy__path-step.format-letstudy__section--locked .format-letstudy__path-card,
+.format-letstudy__kanban-card.format-letstudy__section--locked,
+.format-letstudy__map-stop.format-letstudy__section--locked .format-letstudy__map-card,
+.format-letstudy__pol-card.format-letstudy__section--locked {
+    opacity: 0.8;
+}
+
+.format-letstudy__list-link--locked,
+.format-letstudy__list-link--locked:hover {
+    color: var(--ls-text-muted);
+    background: var(--ls-bg-alt);
+    transform: none;
+}
+
+.format-letstudy__card-back-cta--locked {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.4rem;
+    font-size: 0.85rem;
+    line-height: 1.4;
+}
+
+/* Current (highlighted) section. */
+.format-letstudy__card.format-letstudy__section--current,
+.format-letstudy__list-item.format-letstudy__section--current,
+.format-letstudy__kanban-card.format-letstudy__section--current,
+.format-letstudy__metro-tile.format-letstudy__section--current,
+.format-letstudy__pol-card.format-letstudy__section--current,
+.format-letstudy__path-step.format-letstudy__section--current .format-letstudy__path-card,
+.format-letstudy__map-stop.format-letstudy__section--current .format-letstudy__map-card,
+.format-letstudy__book.format-letstudy__section--current .format-letstudy__book-spine {
+    box-shadow: 0 0 0 3px var(--ls-accent), var(--ls-shadow);
+}
+
+.format-letstudy__timeline-item.format-letstudy__section--current .format-letstudy__timeline-dot {
+    box-shadow: 0 0 0 4px var(--ls-accent);
+}
+
+.format-letstudy__timeline-header .format-letstudy__badge {
+    margin-left: 0.5rem;
+}
+
+.format-letstudy__tab-status {
+    margin-left: 0.35rem;
+    font-size: 0.75rem;
+    opacity: 0.8;
+}
+
+/* Centred captions. */
+.format-letstudy__pol-caption .format-letstudy__status,
+.format-letstudy__book-info .format-letstudy__status {
+    justify-content: center;
+}
+
+/* Small metro tiles have no room for the conditions: they are in the hover panel and the badge tooltip. */
+.format-letstudy__metro-content .format-letstudy__availability {
+    display: none;
+}
+
+.format-letstudy__book-spine-lock {
+    margin-top: 0.5rem;
+    font-size: 0.75rem;
+    opacity: 0.85;
+}
