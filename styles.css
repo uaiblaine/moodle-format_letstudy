@@ -1821,17 +1821,17 @@
     grid-row: span 2;
 }
 
-/* Alternating color variations for visual variety */
-.format-letstudy__metro-tile:nth-child(6n+2) {
+/* Alternating color variations for visual variety (a custom section colour wins). */
+.format-letstudy__metro-tile:nth-child(6n+2):not([style*="--ls-section-color"]) {
     background: linear-gradient(135deg, var(--ls-brand), color-mix(in srgb, var(--ls-brand) 60%, #000));
 }
-.format-letstudy__metro-tile:nth-child(6n+3) {
+.format-letstudy__metro-tile:nth-child(6n+3):not([style*="--ls-section-color"]) {
     background: linear-gradient(135deg, var(--ls-accent), color-mix(in srgb, var(--ls-accent) 60%, #000));
 }
-.format-letstudy__metro-tile:nth-child(6n+5) {
+.format-letstudy__metro-tile:nth-child(6n+5):not([style*="--ls-section-color"]) {
     background: linear-gradient(160deg, color-mix(in srgb, var(--ls-brand) 70%, var(--ls-accent)), var(--ls-brand));
 }
-.format-letstudy__metro-tile:nth-child(6n+6) {
+.format-letstudy__metro-tile:nth-child(6n+6):not([style*="--ls-section-color"]) {
     background: linear-gradient(135deg, color-mix(in srgb, var(--ls-accent) 80%, #fff), var(--ls-accent));
 }
 

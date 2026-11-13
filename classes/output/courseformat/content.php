@@ -117,7 +117,14 @@ class content extends content_base {
         $coursecontext = \context_course::instance($course->id);
         $images = [];
         $fs = get_file_storage();
-        $files = $fs->get_area_files($coursecontext->id, 'format_letstudy', 'sectionimage', false, 'itemid, filepath, filename', false);
+        $files = $fs->get_area_files(
+            $coursecontext->id,
+            'format_letstudy',
+            'sectionimage',
+            false,
+            'itemid, filepath, filename',
+            false
+        );
         foreach ($files as $file) {
             if (!isset($images[$file->get_itemid()])) {
                 $images[$file->get_itemid()] = $file;

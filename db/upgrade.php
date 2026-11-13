@@ -29,10 +29,18 @@
  * @return bool result
  */
 function xmldb_format_letstudy_upgrade($oldversion) {
-    global $CFG, $DB;
+    global $CFG;
+    require_once($CFG->dirroot . '/course/format/letstudy/db/upgradelib.php');
 
     // Automatically generated Moodle v5.0.0 release upgrade line.
     // Put any upgrade step following this.
+
+    if ($oldversion < 2026111301) {
+        // Clean the colours, icons and image URLs saved without validation by older versions.
+        // Moodle purges all caches at the end of the upgrade, so the cleaned values are used right away.
+        format_letstudy_clean_stored_options();
+        upgrade_plugin_savepoint(true, 2026111301, 'format', 'letstudy');
+    }
 
     return true;
 }

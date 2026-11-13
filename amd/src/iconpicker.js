@@ -158,7 +158,7 @@ const showModal = (field, preview, strings) => {
         field.value = item.dataset.icon;
         field.dispatchEvent(new Event('change', {bubbles: true}));
         if (preview) {
-            preview.innerHTML = '<i class="fa ' + item.dataset.icon + '"></i>';
+            renderPreview(preview, item.dataset.icon);
         }
         closeModal();
     });
@@ -170,6 +170,27 @@ const showModal = (field, preview, strings) => {
             item.style.display = item.dataset.icon.includes(query) ? '' : 'none';
         });
     });
+};
+
+/**
+ * Show the icon in the preview element.
+ *
+ * The value comes from the form field (stored by any teacher of the course), so it is
+ * only ever used as a class name, never as HTML.
+ *
+ * @param {HTMLElement} preview
+ * @param {string} value icon classes, for example "fa-book"
+ */
+const renderPreview = (preview, value) => {
+    preview.replaceChildren();
+    const classes = (value || '').trim();
+    if (!classes) {
+        return;
+    }
+    const icon = document.createElement('i');
+    icon.className = 'fa ' + classes;
+    icon.setAttribute('aria-hidden', 'true');
+    preview.appendChild(icon);
 };
 
 /**
@@ -211,13 +232,7 @@ export const init = async() => {
     /**
      * Update the icon preview.
      */
-    const updatePreview = () => {
-        if (field.value && field.value.trim()) {
-            preview.innerHTML = '<i class="fa ' + field.value.trim() + '"></i>';
-        } else {
-            preview.innerHTML = '';
-        }
-    };
+    const updatePreview = () => renderPreview(preview, field.value);
     updatePreview();
     field.addEventListener('input', updatePreview);
     field.addEventListener('change', updatePreview);

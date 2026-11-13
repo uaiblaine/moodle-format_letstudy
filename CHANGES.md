@@ -11,7 +11,13 @@
 - Backup and restore (including course duplication and import) now keep the uploaded section images.
 - PHPUnit tests and GitLab CI on Moodle 4.5 to 5.3 with PostgreSQL and MariaDB.
 
+### Security
+- The icon picker of the section settings inserted the stored icon value as HTML, so a value saved by
+  one editing teacher could run a script in the browser of anyone who opened the section settings.
+  The preview now only sets a class name, and an upgrade step cleans the values stored by older versions.
+
 ### Fixed
+- Metro Tiles ignored the custom section colour on four of every six tiles.
 - The site-wide defaults (layout, columns, colours, animation and progress) were ignored for new courses.
 - Live progress update after a manual completion never ran, because the script selected the page body
   (which has the same CSS class) instead of the format container. It also counted only manual
