@@ -1,0 +1,97 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template format_letstudy/local/layouts/dashboard
+
+    Dashboard layout: course progress and the next activity, followed by the sections.
+
+    Example context (json):
+    {"coursesummary": {"hasnext": true, "nextname": "Quiz 1", "nexturl": "#", "nexticon": "", "nextsection": "Week 1"}, "sections": []}
+}}
+<div class="format-letstudy__dashboard" data-region="letstudy-dashboard">
+    {{#coursesummary}}
+    <div class="format-letstudy__dash-hero">
+        {{#showprogress}}{{#progress_has_items}}
+        <div class="format-letstudy__dash-ring">
+            <span class="format-letstudy__progress-circular format-letstudy__progress-circular--lg">
+                <svg class="format-letstudy__progress-svg" viewBox="0 0 80 80" aria-hidden="true" focusable="false">
+                    <circle class="format-letstudy__progress-bg" cx="40" cy="40" r="36"></circle>
+                    <circle class="format-letstudy__progress-fill" cx="40" cy="40" r="36"
+                            stroke-dasharray="{{progress_circumference}}"
+                            stroke-dashoffset="{{progress_dashoffset}}"></circle>
+                </svg>
+                <span class="format-letstudy__progress-text">{{progress_percentage}}%</span>
+            </span>
+            <span class="format-letstudy__dash-ring-label">{{#str}}courseprogress, format_letstudy{{/str}}</span>
+        </div>
+        {{/progress_has_items}}{{/showprogress}}
+        <div class="format-letstudy__dash-main">
+            {{#iscomplete}}
+            <p class="format-letstudy__dash-done"><i class="fa fa-trophy" aria-hidden="true"></i> {{#str}}coursecomplete, format_letstudy{{/str}}</p>
+            {{/iscomplete}}
+            {{#hasnext}}
+            <span class="format-letstudy__dash-kicker">{{#str}}nextup, format_letstudy{{/str}}</span>
+            <a class="format-letstudy__dash-next" href="{{nexturl}}">
+                {{#nexticon}}<img src="{{nexticon}}" alt="" class="format-letstudy__dash-next-icon">{{/nexticon}}
+                <span class="format-letstudy__dash-next-text">
+                    <strong>{{{nextname}}}</strong>
+                    <small>{{{nextsection}}}</small>
+                </span>
+            </a>
+            <a class="btn btn-primary format-letstudy__dash-cta" href="{{nexturl}}">
+                {{#str}}continuelearning, format_letstudy{{/str}} <i class="fa fa-arrow-right" aria-hidden="true"></i>
+            </a>
+            {{/hasnext}}
+            {{^hasnext}}{{^iscomplete}}{{#focusurl}}
+            <span class="format-letstudy__dash-kicker">{{#str}}nextup, format_letstudy{{/str}}</span>
+            <span class="format-letstudy__dash-next-text"><strong>{{{focustitle}}}</strong></span>
+            <a class="btn btn-primary format-letstudy__dash-cta" href="{{focusurl}}">
+                {{#str}}startlearning, format_letstudy{{/str}} <i class="fa fa-arrow-right" aria-hidden="true"></i>
+            </a>
+            {{/focusurl}}{{/iscomplete}}{{/hasnext}}
+        </div>
+        {{#showprogress}}{{#progress_has_items}}
+        <dl class="format-letstudy__dash-stats">
+            <div class="format-letstudy__dash-stat">
+                <dt>{{#str}}activitiesdone, format_letstudy{{/str}}</dt>
+                <dd>{{progress_completed}} / {{progress_total}}</dd>
+            </div>
+            <div class="format-letstudy__dash-stat">
+                <dt>{{#str}}sectionsdone, format_letstudy{{/str}}</dt>
+                <dd>{{sectionsdone}} / {{sectionstotal}}</dd>
+            </div>
+        </dl>
+        {{/progress_has_items}}{{/showprogress}}
+    </div>
+    {{/coursesummary}}
+    <div class="format-letstudy__dash-grid">
+        {{#sections}}
+        <a {{#sectionurl}}href="{{sectionurl}}"{{/sectionurl}}{{^sectionurl}}aria-disabled="true"{{/sectionurl}}
+           class="format-letstudy__dash-card {{#islocked}}format-letstudy__section--locked {{/islocked}}{{#iscurrent}}format-letstudy__section--current {{/iscurrent}}{{#isfocus}}format-letstudy__section--focus {{/isfocus}}{{#enableanimations}}format-letstudy__anim {{/enableanimations}}"
+           data-sectionnum="{{num}}"
+           style="--ls-i: {{position}};{{#hassectioncolor}} --ls-section-color: {{sectioncolor}};{{/hassectioncolor}}">
+            {{#showsectionicon}}<span class="format-letstudy__dash-icon"><i class="fa {{sectionicon}}" aria-hidden="true"></i></span>{{/showsectionicon}}
+            <span class="format-letstudy__dash-info">
+                <span class="format-letstudy__dash-title">{{{sectiontitle}}}</span>
+                {{^islocked}}<span class="format-letstudy__meta">{{#str}}activities, format_letstudy, {{activitycount}}{{/str}}</span>{{/islocked}}
+                {{> format_letstudy/local/sectionstatus }}
+            </span>
+            {{> format_letstudy/local/progress }}
+        </a>
+        {{/sections}}
+    </div>
+</div>

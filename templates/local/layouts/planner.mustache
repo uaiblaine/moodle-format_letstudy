@@ -1,0 +1,59 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template format_letstudy/local/layouts/planner
+
+    Weekly planner layout: every section is a week of the course, with its dates.
+
+    Example context (json):
+    {"sections": [{"num": 1, "position": 1, "sectiontitle": "Introduction", "sectionicon": "fa-book", "activitycount": 3, "sectionurl": "#"}]}
+}}
+<ol class="format-letstudy__planner" data-region="letstudy-planner">
+    {{#sections}}
+    <li class="format-letstudy__week-item">
+        <a {{#sectionurl}}href="{{sectionurl}}"{{/sectionurl}}{{^sectionurl}}aria-disabled="true"{{/sectionurl}}
+           class="format-letstudy__week {{#islocked}}format-letstudy__section--locked {{/islocked}}{{#iscurrent}}format-letstudy__section--current {{/iscurrent}}{{#isfocus}}format-letstudy__section--focus {{/isfocus}}{{#enableanimations}}format-letstudy__anim {{/enableanimations}}{{#iscurrentweek}}format-letstudy__week--current {{/iscurrentweek}}{{#ispastweek}}format-letstudy__week--past {{/ispastweek}}{{#progress_complete}}format-letstudy__week--done{{/progress_complete}}"
+           data-sectionnum="{{num}}"
+           style="--ls-i: {{position}};{{#hassectioncolor}} --ls-section-color: {{sectioncolor}};{{/hassectioncolor}}">
+            <span class="format-letstudy__week-date" aria-hidden="true">
+                {{#hasdates}}
+                <span class="format-letstudy__week-day">{{weekday}}</span>
+                <span class="format-letstudy__week-month">{{weekmonth}}</span>
+                {{/hasdates}}
+                {{^hasdates}}<span class="format-letstudy__week-day">{{position}}</span>{{/hasdates}}
+            </span>
+            <span class="format-letstudy__week-body">
+                <span class="format-letstudy__week-label">
+                    <span>{{weeklabel}}</span>
+                    {{#hasdates}}<span class="format-letstudy__week-range">{{weekrange}}</span>{{/hasdates}}
+                    {{#iscurrentweek}}<span class="format-letstudy__badge format-letstudy__badge--week">{{#str}}thisweek, format_letstudy{{/str}}</span>{{/iscurrentweek}}
+                </span>
+                <span class="format-letstudy__week-title">
+                    {{#showsectionicon}}<i class="fa {{sectionicon}}" aria-hidden="true"></i>{{/showsectionicon}}
+                    {{{sectiontitle}}}
+                </span>
+                {{^islocked}}<span class="format-letstudy__meta">{{#str}}activities, format_letstudy, {{activitycount}}{{/str}}</span>{{/islocked}}
+                {{> format_letstudy/local/sectionstatus }}
+            </span>
+            <span class="format-letstudy__week-side">
+                {{#progress_complete}}<i class="fa fa-check-circle format-letstudy__week-check" aria-hidden="true"></i>{{/progress_complete}}
+                {{> format_letstudy/local/progress }}
+            </span>
+        </a>
+    </li>
+    {{/sections}}
+</ol>

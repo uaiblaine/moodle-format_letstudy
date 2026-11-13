@@ -111,7 +111,11 @@ class content extends content_base {
 
         $modinfo = get_fast_modinfo($course);
         $progress = new progress($modinfo, $USER->id);
-        $calculateprogress = $data->showprogress || $data->islayoutkanban;
+        // Progress is calculated and shown only for users whose completion is tracked: teachers and
+        // administrators would otherwise see 0% everywhere.
+        $data->istracked = $progress->is_tracked_user();
+        $data->showprogress = $data->showprogress && $data->istracked;
+        $calculateprogress = $data->istracked;
 
         // Uploaded section images, loaded with a single query.
         $coursecontext = \context_course::instance($course->id);
@@ -137,6 +141,7 @@ class content extends content_base {
         $defaulticons = ['fa-book', 'fa-flask', 'fa-graduation-cap', 'fa-pencil', 'fa-star',
             'fa-lightbulb-o', 'fa-cogs', 'fa-trophy', 'fa-puzzle-piece', 'fa-rocket'];
         $firstfound = false;
+        $position = 0;
         foreach ($data->sections ?? [] as $sectiondata) {
             $sectionnum = (int)($sectiondata->num ?? 0);
             if ($sectionnum == 0) {
@@ -189,10 +194,22 @@ class content extends content_base {
                 $this->add_section_progress($sectiondata, $progress->get_section_progress($sectionnum));
             }
 
+            $position++;
+            $sectiondata->position = $position;
             $sectiondata->sectionindex = $sectionnum - 1;
             $sectiondata->isfirstsection = !$firstfound;
             $firstfound = true;
+            $this->add_layout_details($sectiondata, $sectioninfo, $layout);
             $coursesections[] = $sectiondata;
+        }
+        $data->sectioncount = count($coursesections);
+        $data->coursename = format_string($course->fullname, true, ['context' => $coursecontext]);
+        $this->set_focus_section($coursesections, $data->istracked);
+        if ($layout === 'mindmap') {
+            $this->set_mindmap_positions($coursesections);
+        }
+        if (in_array($layout, ['dashboard', 'levels', 'tree', 'space'], true)) {
+            $this->add_course_summary($data, $coursesections, $progress);
         }
 
         // Set separated sections.
@@ -265,6 +282,139 @@ class content extends content_base {
     }
 
     /**
+     * Adds the values that only some layouts need: summary text, week dates.
+     *
+     * @param \stdClass $sectiondata
+     * @param \section_info $sectioninfo
+     * @param string $layout
+     */
+    protected function add_layout_details(\stdClass $sectiondata, \section_info $sectioninfo, string $layout): void {
+        $course = $this->format->get_course();
+        if ($layout === 'masonry') {
+            $text = trim(preg_replace('/\s+/u', ' ', content_to_text((string)$sectioninfo->summary, $sectioninfo->summaryformat)));
+            // Not "summarytext": the core summary partial uses that name inside the summary context.
+            $sectiondata->excerpt = shorten_text($text, 180);
+        }
+        if ($layout === 'planner') {
+            $sectiondata->weeklabel = get_string('weeknumber', 'format_letstudy', $sectioninfo->section);
+            if (!empty($course->startdate)) {
+                // Same week numbering as the Weekly format: section N is week N of the course.
+                $start = $course->startdate + ($sectioninfo->section - 1) * WEEKSECS;
+                $end = $start + 6 * DAYSECS;
+                $dateformat = get_string('strftimedateshort', 'langconfig');
+                $now = time();
+                $sectiondata->hasdates = true;
+                $sectiondata->weekday = userdate($start, '%d');
+                $sectiondata->weekmonth = userdate($start, '%b');
+                $sectiondata->weekrange = get_string('daterange', 'format_letstudy', [
+                    'start' => userdate($start, $dateformat),
+                    'end' => userdate($end, $dateformat),
+                ]);
+                $sectiondata->iscurrentweek = ($now >= $start && $now < $start + WEEKSECS);
+                $sectiondata->ispastweek = ($now >= $start + WEEKSECS);
+            }
+        }
+    }
+
+    /**
+     * Marks the section the user should continue with: the first section with unfinished
+     * activities, otherwise the highlighted section, otherwise the first one.
+     *
+     * @param \stdClass[] $sections exported sections
+     * @param bool $istracked whether the completion of the user is tracked
+     */
+    protected function set_focus_section(array $sections, bool $istracked): void {
+        $focus = null;
+        if ($istracked) {
+            foreach ($sections as $section) {
+                if (!$section->islocked && !empty($section->progress_has_items) && empty($section->progress_complete)) {
+                    $focus = $section;
+                    break;
+                }
+            }
+        }
+        foreach ($focus ? [] : $sections as $section) {
+            if ($section->iscurrent) {
+                $focus = $section;
+                break;
+            }
+        }
+        $focus = $focus ?? reset($sections);
+        foreach ($sections as $section) {
+            $section->isfocus = ($section === $focus);
+        }
+    }
+
+    /**
+     * Places the sections around the course in the mind map, as percentages of the map size.
+     *
+     * Up to ten sections go on one ring; more sections use an inner and an outer ring.
+     *
+     * @param \stdClass[] $sections exported sections
+     */
+    protected function set_mindmap_positions(array $sections): void {
+        $count = count($sections);
+        $inner = $count > 10 ? (int)floor($count * 0.4) : 0;
+        foreach (array_values($sections) as $i => $section) {
+            if ($i < $inner) {
+                [$index, $ringsize, $rx, $ry, $offset] = [$i, $inner, 21, 25, 180 / max($inner, 1)];
+            } else {
+                // The outer ring keeps the nodes (up to 24% of the width) inside the map.
+                [$index, $ringsize, $rx, $ry, $offset] = [$i - $inner, $count - $inner, 37, 40, 0];
+            }
+            $angle = deg2rad(-90 + $offset + 360 * $index / max($ringsize, 1));
+            $section->mapx = round(50 + $rx * cos($angle), 2);
+            $section->mapy = round(50 + $ry * sin($angle), 2);
+            $section->mapleft = ($section->mapx < 50);
+        }
+    }
+
+    /**
+     * Adds the course summary used by the dashboard and the gamified layouts.
+     *
+     * @param \stdClass $data template data
+     * @param \stdClass[] $sections exported sections
+     * @param progress $progress
+     */
+    protected function add_course_summary(\stdClass $data, array $sections, progress $progress): void {
+        $summary = new \stdClass();
+        $courseprogress = $data->istracked ? $progress->get_course_progress() : ['total' => 0, 'completed' => 0, 'percentage' => 0];
+        $this->add_section_progress($summary, $courseprogress);
+        $summary->sectionstotal = 0;
+        $summary->sectionsdone = 0;
+        $summary->starsearned = 0;
+        foreach ($sections as $section) {
+            if (!empty($section->progress_has_items)) {
+                $summary->sectionstotal++;
+                $summary->sectionsdone += empty($section->progress_complete) ? 0 : 1;
+                $summary->starsearned += $section->stars;
+            }
+        }
+        $summary->starstotal = 3 * $summary->sectionstotal;
+        $summary->starstext = get_string('starsearned', 'format_letstudy', [
+            'earned' => $summary->starsearned,
+            'total' => $summary->starstotal,
+        ]);
+        $summary->iscomplete = $data->istracked && $summary->progress_complete;
+
+        $next = $data->istracked ? $progress->get_next_activity() : null;
+        if ($next) {
+            $summary->hasnext = true;
+            $summary->nextname = $next->get_formatted_name();
+            $summary->nexturl = $next->url->out(false);
+            $summary->nexticon = $next->get_icon_url()->out(false);
+            $summary->nextsection = $this->format->get_section_name($next->sectionnum);
+        }
+        foreach ($sections as $section) {
+            if ($section->isfocus && $section->sectionurl !== '') {
+                $summary->focusurl = $section->sectionurl;
+                $summary->focustitle = $section->sectiontitle;
+            }
+        }
+        $data->coursesummary = $summary;
+    }
+
+    /**
      * Adds the progress values of a section to its template data.
      *
      * @param \stdClass $sectiondata
@@ -287,5 +437,14 @@ class content extends content_base {
         $sectiondata->progress_complete = ($total > 0 && $completed == $total);
         $sectiondata->progress_inprogress = ($completed > 0 && $completed < $total);
         $sectiondata->progress_pending = ($completed == 0);
+        // Game levels: one star for a start, two from half way, three when complete.
+        $stars = 0;
+        if ($completed > 0) {
+            $stars = ($percentage >= 100) ? 3 : (($percentage >= 50) ? 2 : 1);
+        }
+        $sectiondata->stars = $stars;
+        $sectiondata->star1 = ($stars >= 1);
+        $sectiondata->star2 = ($stars >= 2);
+        $sectiondata->star3 = ($stars >= 3);
     }
 }

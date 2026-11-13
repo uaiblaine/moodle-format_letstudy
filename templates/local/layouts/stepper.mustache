@@ -1,0 +1,90 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template format_letstudy/local/layouts/stepper
+
+    Step by step layout: a step bar and one section at a time, with previous and next buttons.
+
+    Example context (json):
+    {"sections": [{"num": 1, "position": 1, "sectiontitle": "Introduction", "sectionicon": "fa-book", "activitycount": 3, "sectionurl": "#"}]}
+}}
+<div class="format-letstudy__stepper" data-region="letstudy-stepper">
+    <ol class="format-letstudy__steps" role="tablist">
+        {{#sections}}
+        <li class="format-letstudy__step-item" role="presentation">
+            <button type="button" role="tab"
+                    class="format-letstudy__step {{#isfocus}}format-letstudy__step--active {{/isfocus}}{{#progress_complete}}format-letstudy__step--complete {{/progress_complete}}{{#islocked}}format-letstudy__step--locked{{/islocked}}"
+                    id="ls-step-{{num}}"
+                    data-target="{{num}}"
+                    aria-controls="ls-steppanel-{{num}}"
+                    aria-selected="{{#isfocus}}true{{/isfocus}}{{^isfocus}}false{{/isfocus}}"
+                    tabindex="{{#isfocus}}0{{/isfocus}}{{^isfocus}}-1{{/isfocus}}"
+                    {{#hassectioncolor}}style="--ls-section-color: {{sectioncolor}};"{{/hassectioncolor}}>
+                <span class="format-letstudy__step-dot">
+                    {{#progress_complete}}<i class="fa fa-check" aria-hidden="true"></i>{{/progress_complete}}
+                    {{^progress_complete}}{{#islocked}}<i class="fa fa-lock" aria-hidden="true"></i>{{/islocked}}{{^islocked}}{{position}}{{/islocked}}{{/progress_complete}}
+                </span>
+                <span class="format-letstudy__step-label">{{{sectiontitle}}}</span>
+            </button>
+        </li>
+        {{/sections}}
+    </ol>
+    {{#sections}}
+    <section class="format-letstudy__step-panel"
+             role="tabpanel"
+             id="ls-steppanel-{{num}}"
+             aria-labelledby="ls-step-{{num}}"
+             data-sectionnum="{{num}}"
+             {{#hassectioncolor}}style="--ls-section-color: {{sectioncolor}};"{{/hassectioncolor}}
+             {{^isfocus}}hidden{{/isfocus}}>
+        <header class="format-letstudy__step-header">
+            {{#showsectionicon}}<span class="format-letstudy__step-icon"><i class="fa {{sectionicon}}" aria-hidden="true"></i></span>{{/showsectionicon}}
+            <span class="format-letstudy__step-heading">
+                <span class="format-letstudy__step-count">{{#str}}stepof, format_letstudy, { "current": {{position}}, "total": {{sectioncount}} }{{/str}}</span>
+                <span class="format-letstudy__step-title">{{{sectiontitle}}}</span>
+                {{> format_letstudy/local/sectionstatus }}
+            </span>
+            {{> format_letstudy/local/progress }}
+        </header>
+        <div class="format-letstudy__step-body">
+            {{#summary}}
+                {{$ core_courseformat/local/content/section/summary }}
+                    {{> core_courseformat/local/content/section/summary }}
+                {{/ core_courseformat/local/content/section/summary }}
+            {{/summary}}
+            {{#availability}}
+                {{$ core_courseformat/local/content/section/availability }}
+                    {{> core_courseformat/local/content/section/availability }}
+                {{/ core_courseformat/local/content/section/availability }}
+            {{/availability}}
+            {{#cmlist}}
+                {{$ core_courseformat/local/content/section/cmlist }}
+                    {{> core_courseformat/local/content/section/cmlist }}
+                {{/ core_courseformat/local/content/section/cmlist }}
+            {{/cmlist}}
+        </div>
+        <footer class="format-letstudy__step-nav">
+            <button type="button" class="btn btn-outline-secondary" data-action="letstudy-step-prev">
+                <i class="fa fa-arrow-left" aria-hidden="true"></i> {{#str}}previoussection, format_letstudy{{/str}}
+            </button>
+            <button type="button" class="btn btn-primary" data-action="letstudy-step-next">
+                {{#str}}nextsection, format_letstudy{{/str}} <i class="fa fa-arrow-right" aria-hidden="true"></i>
+            </button>
+        </footer>
+    </section>
+    {{/sections}}
+</div>

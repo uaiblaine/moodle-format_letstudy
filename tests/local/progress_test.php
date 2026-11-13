@@ -162,6 +162,30 @@ final class progress_test extends \advanced_testcase {
     }
 
     /**
+     * Course progress and the next activity to do, for students; teachers are not tracked.
+     */
+    public function test_course_progress_and_next_activity(): void {
+        $this->resetAfterTest();
+        [$course, $student, $cms] = $this->create_course_with_activities();
+        $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
+
+        $progress = new progress(get_fast_modinfo($course, $student->id), $student->id);
+        $this->assertTrue($progress->is_tracked_user());
+        $this->assertSame(['total' => 4, 'completed' => 0, 'percentage' => 0], $progress->get_course_progress());
+        $this->assertEquals($cms['manual']->cmid, $progress->get_next_activity()->id);
+
+        $completion = new \completion_info($course);
+        $completion->update_state($this->cm($course, $cms['manual'], $student->id), COMPLETION_COMPLETE, $student->id);
+        $completion->set_module_viewed($this->cm($course, $cms['viewed'], $student->id), $student->id);
+
+        $progress = new progress(get_fast_modinfo($course, $student->id), $student->id);
+        $this->assertSame(['total' => 4, 'completed' => 2, 'percentage' => 50], $progress->get_course_progress());
+        $this->assertEquals($cms['assign']->cmid, $progress->get_next_activity()->id);
+
+        $this->assertFalse((new progress(get_fast_modinfo($course, $teacher->id), $teacher->id))->is_tracked_user());
+    }
+
+    /**
      * Without course completion nothing is tracked.
      */
     public function test_completion_disabled(): void {

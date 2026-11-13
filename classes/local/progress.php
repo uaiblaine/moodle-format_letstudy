@@ -176,6 +176,57 @@ class progress {
     }
 
     /**
+     * Whether the completion of the user is tracked in the course (students, not teachers or admins).
+     *
+     * @return bool
+     */
+    public function is_tracked_user(): bool {
+        return $this->completioninfo->is_enabled() && $this->completioninfo->is_tracked_user($this->userid);
+    }
+
+    /**
+     * Completion progress of the whole course, including the General section.
+     *
+     * @return array with the keys total, completed and percentage
+     */
+    public function get_course_progress(): array {
+        $total = 0;
+        $completed = 0;
+        foreach ($this->modinfo->get_section_info_all() as $section) {
+            if ($section->is_delegated()) {
+                continue;
+            }
+            $values = $this->get_section_progress($section->section);
+            $total += $values['total'];
+            $completed += $values['completed'];
+        }
+        return [
+            'total' => $total,
+            'completed' => $completed,
+            'percentage' => $total ? (int)round($completed * 100 / $total) : 0,
+        ];
+    }
+
+    /**
+     * The first tracked activity, in course order, that the user has not completed yet.
+     *
+     * @return cm_info|null
+     */
+    public function get_next_activity(): ?cm_info {
+        foreach ($this->modinfo->get_section_info_all() as $section) {
+            if ($section->is_delegated()) {
+                continue;
+            }
+            foreach ($this->get_section_cms($section->section) as $cm) {
+                if ($cm->url && $this->is_tracked($cm) && !$this->is_complete($cm)) {
+                    return $cm;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
      * Completion state of every tracked activity, for the live progress updates in the browser.
      *
      * @return array cmid => ['s' => top level section number, 'c' => 1 when complete, otherwise 0]

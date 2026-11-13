@@ -68,6 +68,18 @@ final class lib_test extends \advanced_testcase {
     }
 
     /**
+     * The course display option has no effect in this format, so it is a hidden field in the form.
+     */
+    public function test_coursedisplay_is_hidden(): void {
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course(['format' => 'letstudy', 'numsections' => 1]);
+        $options = course_get_format($course)->course_format_options(true);
+        $this->assertSame('hidden', $options['coursedisplay']['element_type']);
+        $this->assertSame('select', $options['sectionlayout']['element_type']);
+        $this->assertCount(count(\format_letstudy\local\options::LAYOUTS), $options['sectionlayout']['element_attributes'][0]);
+    }
+
+    /**
      * Invalid course option values are replaced before they are stored.
      */
     public function test_invalid_course_options_are_cleaned(): void {

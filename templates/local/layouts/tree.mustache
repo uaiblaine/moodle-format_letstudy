@@ -1,0 +1,53 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template format_letstudy/local/layouts/tree
+
+    Knowledge tree layout: the sections are leaves of a tree that blooms as the student completes them.
+
+    Example context (json):
+    {"sections": [{"num": 1, "position": 1, "sectiontitle": "Introduction", "sectionicon": "fa-book", "activitycount": 3, "sectionurl": "#"}]}
+}}
+<div class="format-letstudy__tree" data-region="letstudy-tree">
+    <ol class="format-letstudy__tree-branches">
+        {{#sections}}
+        <li class="format-letstudy__tree-branch {{#progress_inprogress}}format-letstudy__tree-branch--growing {{/progress_inprogress}}{{#progress_complete}}format-letstudy__tree-branch--bloom {{/progress_complete}}{{#islocked}}format-letstudy__tree-branch--locked{{/islocked}}"
+            data-sectionnum="{{num}}"
+           style="--ls-i: {{position}};{{#hassectioncolor}} --ls-section-color: {{sectioncolor}};{{/hassectioncolor}}">
+            <a {{#sectionurl}}href="{{sectionurl}}"{{/sectionurl}}{{^sectionurl}}aria-disabled="true"{{/sectionurl}}
+               class="format-letstudy__tree-node {{#islocked}}format-letstudy__section--locked {{/islocked}}{{#iscurrent}}format-letstudy__section--current {{/iscurrent}}{{#isfocus}}format-letstudy__section--focus {{/isfocus}}{{#enableanimations}}format-letstudy__anim {{/enableanimations}}">
+                <span class="format-letstudy__tree-leaf" aria-hidden="true">
+                    {{#progress_complete}}<i class="fa fa-check" aria-hidden="true"></i>{{/progress_complete}}
+                    {{^progress_complete}}{{#islocked}}<i class="fa fa-lock" aria-hidden="true"></i>{{/islocked}}{{^islocked}}{{#showsectionicon}}<i class="fa {{sectionicon}}" aria-hidden="true"></i>{{/showsectionicon}}{{^showsectionicon}}{{position}}{{/showsectionicon}}{{/islocked}}{{/progress_complete}}
+                </span>
+                <span class="format-letstudy__tree-card">
+                    <span class="format-letstudy__tree-title">{{{sectiontitle}}}</span>
+                    {{^islocked}}<span class="format-letstudy__meta">{{#str}}activities, format_letstudy, {{activitycount}}{{/str}}</span>{{/islocked}}
+                    {{> format_letstudy/local/sectionstatus }}
+                    {{> format_letstudy/local/progress }}
+                </span>
+            </a>
+        </li>
+        {{/sections}}
+    </ol>
+    <div class="format-letstudy__tree-ground">
+        <span class="format-letstudy__tree-seed">
+            <i class="fa fa-leaf" aria-hidden="true"></i>
+            {{#coursesummary}}{{#showprogress}}{{#progress_has_items}}<span>{{progress_percentage}}%</span>{{/progress_has_items}}{{/showprogress}}{{/coursesummary}}
+        </span>
+    </div>
+</div>

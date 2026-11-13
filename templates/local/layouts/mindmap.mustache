@@ -1,0 +1,54 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template format_letstudy/local/layouts/mindmap
+
+    Mind map layout: the course in the centre and the sections around it.
+
+    Example context (json):
+    {"coursename": "Biology", "sectioncount": 1, "sections": [{"num": 1, "position": 1, "mapx": 50, "mapy": 9, "sectiontitle": "Cells", "sectionicon": "fa-flask"}]}
+}}
+<div class="format-letstudy__mindmap" data-region="letstudy-mindmap">
+    <svg class="format-letstudy__mm-lines" aria-hidden="true" focusable="false">
+        {{#sections}}
+        <line x1="50%" y1="50%" x2="{{mapx}}%" y2="{{mapy}}%"
+              class="format-letstudy__mm-line {{#progress_complete}}format-letstudy__mm-line--done{{/progress_complete}}"
+              {{#hassectioncolor}}style="--ls-section-color: {{sectioncolor}};"{{/hassectioncolor}}></line>
+        {{/sections}}
+    </svg>
+    <div class="format-letstudy__mm-center">
+        <i class="fa fa-lightbulb-o" aria-hidden="true"></i>
+        <span class="format-letstudy__mm-course">{{{coursename}}}</span>
+    </div>
+    {{#sections}}
+    <a {{#sectionurl}}href="{{sectionurl}}"{{/sectionurl}}{{^sectionurl}}aria-disabled="true"{{/sectionurl}}
+       class="format-letstudy__mm-node {{#mapleft}}format-letstudy__mm-node--left {{/mapleft}}{{#islocked}}format-letstudy__section--locked {{/islocked}}{{#iscurrent}}format-letstudy__section--current {{/iscurrent}}{{#isfocus}}format-letstudy__section--focus {{/isfocus}}{{#enableanimations}}format-letstudy__anim {{/enableanimations}}"
+       data-sectionnum="{{num}}"
+       style="--ls-x: {{mapx}}%; --ls-y: {{mapy}}%; --ls-i: {{position}};{{#hassectioncolor}} --ls-section-color: {{sectioncolor}};{{/hassectioncolor}}">
+        <span class="format-letstudy__mm-bubble">
+            {{#showsectionicon}}<i class="fa {{sectionicon}}" aria-hidden="true"></i>{{/showsectionicon}}
+            {{^showsectionicon}}{{position}}{{/showsectionicon}}
+        </span>
+        <span class="format-letstudy__mm-text">
+            <span class="format-letstudy__mm-title">{{{sectiontitle}}}</span>
+            {{^islocked}}<span class="format-letstudy__meta">{{#str}}activities, format_letstudy, {{activitycount}}{{/str}}</span>{{/islocked}}
+            {{> format_letstudy/local/sectionstatus }}
+            {{> format_letstudy/local/progress }}
+        </span>
+    </a>
+    {{/sections}}
+</div>

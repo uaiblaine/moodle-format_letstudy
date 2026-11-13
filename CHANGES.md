@@ -3,6 +3,9 @@
 ## v2.2.0 (2026-11-13)
 
 ### Added
+- Nine new layouts: Accordion, Step by step, Dashboard (with "Continue" to the next activity), Weekly
+  planner, Masonry cards, Mind map, Knowledge tree, Game levels (stars per section) and Space journey.
+- Visual layout picker with a thumbnail for every layout in the course settings.
 - Support for Moodle 5.1, 5.2 and 5.3 (supported range is now 4.5 to 5.3).
 - Restricted sections show a lock badge and the access conditions, and are no longer links
   (opening them only redirected back to the course with an error).
@@ -39,6 +42,9 @@
 - The list layout arrow link has an accessible name.
 - Moodle 5.1 and later: the hidden sections option uses the new choice list instead of a deprecated help string.
 - Locked sections no longer show a misleading "0 activities".
+- Teachers and administrators no longer see 0% progress everywhere: progress is shown only to users
+  whose completion is tracked.
+- The "Course layout" setting, which has no effect in this format, is no longer shown in the course form.
 
 ## v2.1.3 (2026-03-21)
 

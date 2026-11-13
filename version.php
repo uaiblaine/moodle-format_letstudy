@@ -24,7 +24,7 @@
 
 defined('MOODLE_INTERNAL') || die();
 
-$plugin->version   = 2026111301;
+$plugin->version   = 2026111302;
 $plugin->requires  = 2024100700;
 $plugin->supported = [405, 503];
 $plugin->component = 'format_letstudy';

@@ -29,7 +29,10 @@ namespace format_letstudy\local;
  */
 class options {
     /** @var string[] Available section layouts, in display order. */
-    public const LAYOUTS = ['cards', 'tabs', 'list', 'timeline', 'path', 'kanban', 'metro', 'map', 'bookshelf', 'polaroid'];
+    public const LAYOUTS = [
+        'cards', 'tabs', 'list', 'timeline', 'path', 'kanban', 'metro', 'map', 'bookshelf', 'polaroid',
+        'accordion', 'stepper', 'dashboard', 'planner', 'masonry', 'mindmap', 'tree', 'levels', 'space',
+    ];
 
     /** @var string[] Available entrance animations. */
     public const ANIMATIONS = ['fade', 'slide', 'zoom', 'bounce'];

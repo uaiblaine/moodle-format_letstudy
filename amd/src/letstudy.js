@@ -103,6 +103,112 @@ const initTabs = (container) => {
     });
 };
 
+/**
+ * Initialize the step by step layout: one section at a time, with a step bar and previous / next buttons.
+ *
+ * @param {HTMLElement} container The format container element.
+ */
+const initStepper = (container) => {
+    const stepper = container.querySelector('[data-region="letstudy-stepper"]');
+    if (!stepper) {
+        return;
+    }
+    const steps = Array.from(stepper.querySelectorAll('.format-letstudy__step'));
+    const panels = Array.from(stepper.querySelectorAll('.format-letstudy__step-panel'));
+
+    /**
+     * Show one step.
+     *
+     * @param {number} index
+     * @param {boolean} focus whether to move the focus to the step button
+     */
+    const show = (index, focus) => {
+        if (index < 0 || index >= steps.length) {
+            return;
+        }
+        steps.forEach((step, i) => {
+            const active = (i === index);
+            step.classList.toggle('format-letstudy__step--active', active);
+            step.setAttribute('aria-selected', active ? 'true' : 'false');
+            step.setAttribute('tabindex', active ? '0' : '-1');
+            panels[i].hidden = !active;
+        });
+        panels[index].querySelector('[data-action="letstudy-step-prev"]').disabled = (index === 0);
+        panels[index].querySelector('[data-action="letstudy-step-next"]').disabled = (index === steps.length - 1);
+        steps[index].scrollIntoView({block: 'nearest', inline: 'center'});
+        if (focus) {
+            steps[index].focus();
+        }
+    };
+
+    stepper.addEventListener('click', (e) => {
+        const step = e.target.closest('.format-letstudy__step');
+        if (step) {
+            show(steps.indexOf(step), false);
+            return;
+        }
+        const current = steps.findIndex((s) => s.getAttribute('aria-selected') === 'true');
+        if (e.target.closest('[data-action="letstudy-step-prev"]')) {
+            show(current - 1, false);
+            stepper.scrollIntoView({block: 'start', behavior: 'smooth'});
+        } else if (e.target.closest('[data-action="letstudy-step-next"]')) {
+            show(current + 1, false);
+            stepper.scrollIntoView({block: 'start', behavior: 'smooth'});
+        }
+    });
+
+    stepper.addEventListener('keydown', (e) => {
+        const step = e.target.closest('.format-letstudy__step');
+        if (!step) {
+            return;
+        }
+        const index = steps.indexOf(step);
+        const keys = {ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: steps.length - 1};
+        if (e.key in keys) {
+            e.preventDefault();
+            show(keys[e.key], true);
+        }
+    });
+
+    // Open the step of a section link (#section-N), otherwise the step chosen by the server.
+    const match = window.location.hash.match(/^#section-(\d+)$/);
+    const fromhash = match ? steps.findIndex((s) => s.dataset.target === match[1]) : -1;
+    const initial = fromhash >= 0 ? fromhash : steps.findIndex((s) => s.getAttribute('aria-selected') === 'true');
+    show(Math.max(initial, 0), false);
+};
+
+/**
+ * Initialize the accordion layout: expand / collapse all and opening the section of the URL anchor.
+ *
+ * @param {HTMLElement} container The format container element.
+ */
+const initAccordion = (container) => {
+    const accordion = container.querySelector('[data-region="letstudy-accordion"]');
+    if (!accordion) {
+        return;
+    }
+    const items = Array.from(accordion.querySelectorAll('.format-letstudy__acc-item'));
+    accordion.addEventListener('click', (e) => {
+        if (e.target.closest('[data-action="letstudy-expandall"]')) {
+            items.forEach((item) => {
+                item.open = true;
+            });
+        } else if (e.target.closest('[data-action="letstudy-collapseall"]')) {
+            items.forEach((item) => {
+                item.open = false;
+            });
+        }
+    });
+    const match = window.location.hash.match(/^#section-(\d+)$/);
+    if (match) {
+        const item = accordion.querySelector('#section-' + match[1]);
+        if (item) {
+            item.open = true;
+            item.scrollIntoView({block: 'start'});
+        }
+    }
+};
+
 /** @var {number} Circumference of the circular progress ring (radius 36), same value as the server. */
 const CIRCUMFERENCE = 226.19;
 
@@ -323,13 +429,17 @@ export const init = (layout) => {
         // Use PHP-provided layout, fallback to data-attribute, fallback to class detection.
         const activeLayout = layout
             || container.dataset.layout
-            || (container.className.match(
-                /format-letstudy--(cards|tabs|list|timeline|path|kanban|metro|map|bookshelf|polaroid)/
-            ) || [])[1]
+            || (container.className.match(/format-letstudy--([a-z]+)\b/) || [])[1]
             || 'cards';
 
-        if (activeLayout === 'tabs' && !listenersAdded) {
-            initTabs(container);
+        if (!listenersAdded) {
+            if (activeLayout === 'tabs') {
+                initTabs(container);
+            } else if (activeLayout === 'stepper') {
+                initStepper(container);
+            } else if (activeLayout === 'accordion') {
+                initAccordion(container);
+            }
         }
 
         // The format JS is required once per rendered content; add the listeners only once.

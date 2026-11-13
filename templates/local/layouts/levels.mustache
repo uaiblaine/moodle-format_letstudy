@@ -1,0 +1,55 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template format_letstudy/local/layouts/levels
+
+    Game levels layout: every section is a level with up to three stars.
+
+    Example context (json):
+    {"sections": [{"num": 1, "position": 1, "sectiontitle": "Introduction", "sectionicon": "fa-book", "activitycount": 3, "sectionurl": "#"}]}
+}}
+<div class="format-letstudy__levels" data-region="letstudy-levels">
+    {{#coursesummary}}{{#showprogress}}{{#starstotal}}
+    <div class="format-letstudy__levels-header">
+        <i class="fa fa-star" aria-hidden="true"></i> {{starstext}}
+    </div>
+    {{/starstotal}}{{/showprogress}}{{/coursesummary}}
+    <div class="format-letstudy__levels-grid">
+        {{#sections}}
+        <a {{#sectionurl}}href="{{sectionurl}}"{{/sectionurl}}{{^sectionurl}}aria-disabled="true"{{/sectionurl}}
+           class="format-letstudy__level {{#islocked}}format-letstudy__section--locked {{/islocked}}{{#iscurrent}}format-letstudy__section--current {{/iscurrent}}{{#isfocus}}format-letstudy__section--focus {{/isfocus}}{{#enableanimations}}format-letstudy__anim {{/enableanimations}}{{#progress_complete}}format-letstudy__level--done{{/progress_complete}}"
+           data-sectionnum="{{num}}"
+           style="--ls-i: {{position}};{{#hassectioncolor}} --ls-section-color: {{sectioncolor}};{{/hassectioncolor}}">
+            <span class="format-letstudy__level-badge">
+                {{#islocked}}<i class="fa fa-lock" aria-hidden="true"></i>{{/islocked}}
+                {{^islocked}}{{position}}{{/islocked}}
+            </span>
+            {{#showprogress}}{{#progress_has_items}}
+            <span class="format-letstudy__level-stars" role="img" aria-label="{{#str}}starsearned, format_letstudy, { "earned": {{stars}}, "total": 3 }{{/str}}">
+                <i class="fa fa-star {{#star1}}format-letstudy__star--on{{/star1}}" aria-hidden="true"></i>
+                <i class="fa fa-star {{#star2}}format-letstudy__star--on{{/star2}}" aria-hidden="true"></i>
+                <i class="fa fa-star {{#star3}}format-letstudy__star--on{{/star3}}" aria-hidden="true"></i>
+            </span>
+            {{/progress_has_items}}{{/showprogress}}
+            <span class="format-letstudy__level-kicker">{{#str}}levelnumber, format_letstudy, {{position}}{{/str}}</span>
+            <span class="format-letstudy__level-title">{{{sectiontitle}}}</span>
+            {{> format_letstudy/local/sectionstatus }}
+            {{#isfocus}}{{^islocked}}<span class="format-letstudy__level-here">{{#str}}youarehere, format_letstudy{{/str}}</span>{{/islocked}}{{/isfocus}}
+        </a>
+        {{/sections}}
+    </div>
+</div>

@@ -1,0 +1,65 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template format_letstudy/local/layouts/accordion
+
+    Accordion layout: sections open and close in place, with their activities inside.
+
+    Example context (json):
+    {"sections": [{"num": 1, "position": 1, "sectiontitle": "Introduction", "sectionicon": "fa-book", "activitycount": 3, "sectionurl": "#"}]}
+}}
+<div class="format-letstudy__accordion" data-region="letstudy-accordion">
+    <div class="format-letstudy__acc-toolbar">
+        <button type="button" class="btn btn-link btn-sm" data-action="letstudy-expandall">{{#str}}expandall{{/str}}</button>
+        <button type="button" class="btn btn-link btn-sm" data-action="letstudy-collapseall">{{#str}}collapseall{{/str}}</button>
+    </div>
+    {{#sections}}
+    <details class="format-letstudy__acc-item {{#islocked}}format-letstudy__section--locked {{/islocked}}{{#iscurrent}}format-letstudy__section--current {{/iscurrent}}{{#isfocus}}format-letstudy__section--focus {{/isfocus}}{{#enableanimations}}format-letstudy__anim {{/enableanimations}}"
+           id="section-{{num}}"
+           data-sectionnum="{{num}}"
+           style="--ls-i: {{position}};{{#hassectioncolor}} --ls-section-color: {{sectioncolor}};{{/hassectioncolor}}"
+           {{#isfocus}}open{{/isfocus}}>
+        <summary class="format-letstudy__acc-header">
+            {{#showsectionicon}}<span class="format-letstudy__acc-icon"><i class="fa {{sectionicon}}" aria-hidden="true"></i></span>{{/showsectionicon}}
+            <span class="format-letstudy__acc-info">
+                <span class="format-letstudy__acc-title">{{{sectiontitle}}}</span>
+                {{^islocked}}<span class="format-letstudy__meta">{{#str}}activities, format_letstudy, {{activitycount}}{{/str}}</span>{{/islocked}}
+                {{> format_letstudy/local/sectionstatus }}
+            </span>
+            {{> format_letstudy/local/progress }}
+            <i class="fa fa-chevron-down format-letstudy__acc-chevron" aria-hidden="true"></i>
+        </summary>
+        <div class="format-letstudy__acc-body">
+            {{#summary}}
+                {{$ core_courseformat/local/content/section/summary }}
+                    {{> core_courseformat/local/content/section/summary }}
+                {{/ core_courseformat/local/content/section/summary }}
+            {{/summary}}
+            {{#availability}}
+                {{$ core_courseformat/local/content/section/availability }}
+                    {{> core_courseformat/local/content/section/availability }}
+                {{/ core_courseformat/local/content/section/availability }}
+            {{/availability}}
+            {{#cmlist}}
+                {{$ core_courseformat/local/content/section/cmlist }}
+                    {{> core_courseformat/local/content/section/cmlist }}
+                {{/ core_courseformat/local/content/section/cmlist }}
+            {{/cmlist}}
+        </div>
+    </details>
+    {{/sections}}
+</div>

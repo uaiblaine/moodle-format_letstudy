@@ -1,0 +1,53 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template format_letstudy/local/layouts/space
+
+    Space journey layout: the sections are planets, with a rocket at the next planet to visit.
+
+    Example context (json):
+    {"sections": [{"num": 1, "position": 1, "sectiontitle": "Introduction", "sectionicon": "fa-book", "activitycount": 3, "sectionurl": "#"}]}
+}}
+<div class="format-letstudy__space" data-region="letstudy-space">
+    <ol class="format-letstudy__space-route">
+        {{#sections}}
+        <li class="format-letstudy__space-stop {{#progress_complete}}format-letstudy__space-stop--visited{{/progress_complete}}"
+            data-sectionnum="{{num}}"
+           style="--ls-i: {{position}};{{#hassectioncolor}} --ls-section-color: {{sectioncolor}};{{/hassectioncolor}}">
+            <a {{#sectionurl}}href="{{sectionurl}}"{{/sectionurl}}{{^sectionurl}}aria-disabled="true"{{/sectionurl}}
+               class="format-letstudy__space-link {{#islocked}}format-letstudy__section--locked {{/islocked}}{{#iscurrent}}format-letstudy__section--current {{/iscurrent}}{{#isfocus}}format-letstudy__section--focus {{/isfocus}}{{#enableanimations}}format-letstudy__anim {{/enableanimations}}">
+                <span class="format-letstudy__planet" aria-hidden="true">
+                    {{#islocked}}<i class="fa fa-lock" aria-hidden="true"></i>{{/islocked}}
+                    {{^islocked}}{{#showsectionicon}}<i class="fa {{sectionicon}}" aria-hidden="true"></i>{{/showsectionicon}}{{^showsectionicon}}{{position}}{{/showsectionicon}}{{/islocked}}
+                    {{#progress_complete}}<i class="fa fa-flag format-letstudy__planet-flag" aria-hidden="true"></i>{{/progress_complete}}
+                </span>
+                {{#isfocus}}{{^islocked}}
+                <span class="format-letstudy__rocket" title="{{#str}}youarehere, format_letstudy{{/str}}">
+                    <i class="fa fa-rocket" aria-hidden="true"></i>
+                </span>
+                {{/islocked}}{{/isfocus}}
+                <span class="format-letstudy__space-label">
+                    <span class="format-letstudy__space-title">{{{sectiontitle}}}</span>
+                    {{^islocked}}<span class="format-letstudy__meta">{{#str}}activities, format_letstudy, {{activitycount}}{{/str}}</span>{{/islocked}}
+                    {{> format_letstudy/local/sectionstatus }}
+                    {{> format_letstudy/local/progress }}
+                </span>
+            </a>
+        </li>
+        {{/sections}}
+    </ol>
+</div>

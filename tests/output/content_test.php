@@ -205,6 +205,95 @@ final class content_test extends \advanced_testcase {
     }
 
     /**
+     * The focus section, stars and course summary of the dashboard and game layouts.
+     */
+    public function test_focus_stars_and_summary(): void {
+        $this->resetAfterTest();
+        [$course, $student] = $this->create_course();
+        $modinfo = get_fast_modinfo($course, $student->id);
+        $section1cm = $modinfo->get_cm($modinfo->get_sections()[1][0]);
+        (new \completion_info($course))->update_state($section1cm, COMPLETION_COMPLETE, $student->id);
+        course_get_format($course->id)->update_course_format_options(['sectionlayout' => 'levels']);
+
+        $this->setUser($student);
+        [$data, $html] = $this->render_course($course);
+        $section1 = $this->section_data($data, 1);
+        $section2 = $this->section_data($data, 2);
+        $this->assertSame(3, $section1->stars);
+        $this->assertSame(0, $section2->stars);
+        // Section 1 is complete, so the student continues with section 2.
+        $this->assertFalse($section1->isfocus);
+        $this->assertTrue($section2->isfocus);
+        $this->assertSame(1, $data->coursesummary->sectionsdone);
+        $this->assertSame(2, $data->coursesummary->sectionstotal);
+        $this->assertSame(3, $data->coursesummary->starsearned);
+        $this->assertSame(6, $data->coursesummary->starstotal);
+        $this->assertTrue($data->coursesummary->hasnext);
+        $this->assertStringContainsString('format-letstudy__section--focus', $html);
+    }
+
+    /**
+     * Teachers are not tracked, so they see no progress indicators.
+     */
+    public function test_teacher_sees_no_progress(): void {
+        $this->resetAfterTest();
+        [$course] = $this->create_course();
+        $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
+
+        $this->setUser($teacher);
+        [$data, $html] = $this->render_course($course);
+        $this->assertFalse($data->istracked);
+        $this->assertFalse($data->showprogress);
+        $this->assertStringNotContainsString('format-letstudy__progress-circular', $html);
+        $this->assertStringNotContainsString('data-progress=', $html);
+    }
+
+    /**
+     * The weekly planner counts the weeks from the course start date.
+     */
+    public function test_planner_weeks(): void {
+        $this->resetAfterTest();
+        $start = usergetmidnight(time() - 8 * DAYSECS);
+        [$course, $student] = $this->create_course(['startdate' => $start]);
+        course_get_format($course->id)->update_course_format_options(['sectionlayout' => 'planner']);
+
+        $this->setUser($student);
+        [$data] = $this->render_course($course);
+        $week1 = $this->section_data($data, 1);
+        $week2 = $this->section_data($data, 2);
+        $this->assertTrue($week1->hasdates);
+        $this->assertTrue($week1->ispastweek);
+        $this->assertTrue($week2->iscurrentweek);
+        $this->assertFalse($this->section_data($data, 3)->iscurrentweek);
+        $this->assertSame(userdate($start + WEEKSECS, '%d'), $week2->weekday);
+    }
+
+    /**
+     * The mind map places the sections around the centre, inside the map.
+     */
+    public function test_mindmap_positions(): void {
+        $this->resetAfterTest();
+        [$course, $student] = $this->create_course(['numsections' => 12]);
+        course_get_format($course->id)->update_course_format_options(['sectionlayout' => 'mindmap']);
+
+        $this->setUser($student);
+        [$data] = $this->render_course($course);
+        $this->assertCount(12, $data->sections);
+        $positions = [];
+        foreach ($data->sections as $section) {
+            $this->assertGreaterThanOrEqual(10, $section->mapx);
+            $this->assertLessThanOrEqual(90, $section->mapx);
+            $this->assertGreaterThanOrEqual(8, $section->mapy);
+            $this->assertLessThanOrEqual(92, $section->mapy);
+            $positions[] = $section->mapx . ',' . $section->mapy;
+        }
+        $this->assertCount(12, array_unique($positions));
+        // With 12 sections, 4 go on the inner ring and section 5 starts the outer ring, at the top.
+        $this->assertEqualsWithDelta(50, $this->section_data($data, 5)->mapx, 0.01);
+        $this->assertEqualsWithDelta(10, $this->section_data($data, 5)->mapy, 0.01);
+    }
+
+    /**
      * The section progress uses the completion of the user.
      */
     public function test_progress_data(): void {

@@ -30,9 +30,10 @@ use core\output\inplace_editable;
 /**
  * Letstudy course format class.
  *
- * A highly configurable course format with 10 visual layouts (Cards, Tabs, List,
- * Timeline, Path, Kanban, Metro, Map, Bookshelf, Polaroid), section progress
- * tracking, animations, and customizable colors.
+ * A highly configurable course format with 19 visual layouts (Cards, Tabs, List,
+ * Timeline, Path, Kanban, Metro, Map, Bookshelf, Polaroid, Accordion, Step by step,
+ * Dashboard, Weekly planner, Masonry, Mind map, Knowledge tree, Game levels, Space journey),
+ * section progress tracking, animations, and customizable colors.
  *
  * @package    format_letstudy
  * @copyright  2026 Letstudy Group
@@ -304,17 +305,11 @@ class format_letstudy extends core_courseformat\base {
         ];
         $courseformatoptionsedit = [
             'hiddensections' => self::hidden_sections_form_option(),
+            // The layouts decide how sections are shown, so "Course layout" has no effect: keep the
+            // stored value in a hidden field instead of offering a setting that does nothing.
             'coursedisplay' => [
-                'label' => new lang_string('coursedisplay'),
-                'element_type' => 'select',
-                'element_attributes' => [
-                    [
-                        COURSE_DISPLAY_SINGLEPAGE => new lang_string('coursedisplay_single'),
-                        COURSE_DISPLAY_MULTIPAGE => new lang_string('coursedisplay_multi'),
-                    ],
-                ],
-                'help' => 'coursedisplay',
-                'help_component' => 'moodle',
+                'label' => $courseformatoptions['coursedisplay']['default'],
+                'element_type' => 'hidden',
             ],
             'sectionlayout' => [
                 'label' => new lang_string('sectionlayout', 'format_letstudy'),
@@ -487,6 +482,9 @@ class format_letstudy extends core_courseformat\base {
 
             // Progress style only shows when progress is enabled.
             $mform->hideIf('progressstyle', 'showprogress', 'eq', 0);
+
+            // Visual layout picker with a thumbnail for every layout.
+            $PAGE->requires->js_call_amd('format_letstudy/layoutpicker', 'init');
 
             // Add HTML5 color picker next to color text fields.
             $PAGE->requires->js_amd_inline("

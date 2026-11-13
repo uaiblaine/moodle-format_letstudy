@@ -1,12 +1,12 @@
 # Letstudy Course Format
 
-A modern, highly configurable course format plugin for Moodle that offers 10 unique visual
+A modern, highly configurable course format plugin for Moodle that offers 19 visual
 layouts for presenting course sections. Designed to make courses more engaging and visually
 appealing for students while giving teachers full creative control.
 
 ## Features
 
-### 10 Layout Views
+### 19 Layout Views
 
 - **Cards / Grid** - Sections as clickable cards with flip animation and optional background images.
 - **Tabs** - Horizontal tab navigation for switching between sections inline.
@@ -18,6 +18,15 @@ appealing for students while giving teachers full creative control.
 - **Map Journey** - Board-game style winding road with stops, flags, and a finish trophy.
 - **3D Bookshelf** - Books on a wooden shelf with 3D hover effects.
 - **Polaroid Wall** - Polaroid photos pinned to a wall with subtle rotations.
+- **Accordion** - Sections open and close in place, with their activities inside.
+- **Step by step** - One section at a time, with a step bar and Previous / Next buttons.
+- **Dashboard** - Course progress, a "Continue" button to the next activity, and the sections.
+- **Weekly planner** - Every section is a week, with dates from the course start date.
+- **Masonry cards** - Cards of different heights with image, summary and progress.
+- **Mind map** - The course in the centre and the sections around it.
+- **Knowledge tree** - A tree that grows with the student; completed sections bloom.
+- **Game levels** - Sections are levels with up to three stars each.
+- **Space journey** - Sections are planets, with a rocket at the next planet to visit.
 
 ### Customisation Options
 
@@ -32,6 +41,7 @@ appealing for students while giving teachers full creative control.
 - Circular or linear progress indicators per section.
 - Full **subsection support**: activities inside subsections are included in the parent section's progress and activity count.
 - Progress counts only the activities the student can access, so every section can reach 100%.
+- Progress is shown only to users whose completion is tracked (students), not to teachers.
 - Real-time progress updates on activity completion (no page reload).
 - Automatic Kanban column sorting based on student progress, for sections and for the
   activities of a section page.
@@ -86,7 +96,7 @@ the defaults that new courses start with:
 
 Edit any course and expand the **Course format** section to configure:
 
-- Section layout (choose from 10 layouts).
+- Section layout (choose from 19 layouts, shown as thumbnails).
 - Number of columns (Cards layout only).
 - Brand and secondary colours.
 - Enable/disable animations and choose animation style.
