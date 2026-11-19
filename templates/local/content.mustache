@@ -26,6 +26,18 @@
     @package    format_letstudy
     @copyright  2026 Letstudy Group
     @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+
+    Example context (json):
+    {
+        "sectionlayout": "cards",
+        "brandcolor": "#0f6cbf",
+        "secondarycolor": "#ff7518",
+        "cardcolumns": 3,
+        "islayoutcards": true,
+        "sectionreturn": "null",
+        "editortarget": "#page",
+        "sections": []
+    }
 }}
 
 <div class="format-letstudy format-letstudy--{{sectionlayout}} {{#enableanimations}}format-letstudy--animated format-letstudy--anim-{{animationstyle}}{{/enableanimations}}"
@@ -797,11 +809,13 @@
 {{! Initialize Moodle reactive course editor.
     On section.php (hasnavigation): always init for editing support.
     On main page: only in editing mode - in view mode our letstudy.js handles
-    custom layouts and the reactive component would conflict. }}
+    custom layouts and the reactive component would conflict.
+    sectionreturn is always a number or the string null, see content::js_argument(),
+    and editortarget is the id or the selector of the page, see content::editor_target(). }}
 {{#hasnavigation}}
 {{#js}}
 require(['core_courseformat/local/content'], function(component) {
-    component.init('#page', {}, {{sectionreturn}}, {{#pagesectionid}}{{.}}{{/pagesectionid}}{{^pagesectionid}}null{{/pagesectionid}});
+    component.init('{{editortarget}}', {}, {{sectionreturn}}, {{#pagesectionid}}{{.}}{{/pagesectionid}}{{^pagesectionid}}null{{/pagesectionid}});
 });
 {{/js}}
 {{/hasnavigation}}
@@ -809,7 +823,7 @@ require(['core_courseformat/local/content'], function(component) {
 {{#isediting}}
 {{#js}}
 require(['core_courseformat/local/content'], function(component) {
-    component.init('#page', {}, {{sectionreturn}}, {{#pagesectionid}}{{.}}{{/pagesectionid}}{{^pagesectionid}}null{{/pagesectionid}});
+    component.init('{{editortarget}}', {}, {{sectionreturn}}, {{#pagesectionid}}{{.}}{{/pagesectionid}}{{^pagesectionid}}null{{/pagesectionid}});
 });
 {{/js}}
 {{/isediting}}

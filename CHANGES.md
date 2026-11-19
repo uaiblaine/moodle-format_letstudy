@@ -20,6 +20,12 @@
   The preview now only sets a class name, and an upgrade step cleans the values stored by older versions.
 
 ### Fixed
+- Moodle 4.5.0 to 4.5.6 and 5.0.0 to 5.0.2: editing the course stopped with a JavaScript error, so
+  the action menus, drag-and-drop and the other editing tools did not work. These versions send an
+  empty section return value to the course editor; the format now passes null, as later versions do.
+- Moodle 4.5: the course editor did not start on the course and section pages ("Reactive components
+  needs a main DOM element"), because Moodle 4.5 expects the id of the page element and the format
+  passed the CSS selector that Moodle 5.0 and later use. The format now passes what each version expects.
 - Metro Tiles ignored the custom section colour on four of every six tiles.
 - The site-wide defaults (layout, columns, colours, animation and progress) were ignored for new courses.
 - Live progress update after a manual completion never ran, because the script selected the page body

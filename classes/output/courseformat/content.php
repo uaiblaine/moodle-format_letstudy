@@ -56,6 +56,33 @@ class content extends content_base {
     }
 
     /**
+     * Returns a value that the template can print as an argument of a JavaScript call.
+     *
+     * Mustache prints NULL as nothing. Moodle 4.5.0 to 4.5.6 and 5.0.0 to 5.0.2 export sectionreturn
+     * as NULL on the course page, so the call that starts the course editor had an empty argument and
+     * the browser stopped with a syntax error. Later versions pass the string 'null' (MDL-83857), which
+     * is done here for every version.
+     *
+     * @param int|string|null $value
+     * @return int|string the value, or the string 'null' when it is empty
+     */
+    public static function js_argument($value) {
+        return ($value === null || $value === '') ? 'null' : $value;
+    }
+
+    /**
+     * Returns the page element argument of the course editor, as the core template of this Moodle version passes it.
+     *
+     * Moodle 4.5 looks the element up by its id, 5.0 and later by a CSS selector, with the id only as a fallback.
+     *
+     * @return string
+     */
+    public static function editor_target(): string {
+        global $CFG;
+        return ((int)$CFG->branch >= 500) ? '#page' : 'page';
+    }
+
+    /**
      * Export this data so it can be used as the context for a mustache template.
      *
      * @param renderer_base $output typically, the renderer that's calling this function
@@ -83,6 +110,8 @@ class content extends content_base {
 
         // Get core template data (uses coursedisplay to decide section content depth).
         $data = parent::export_for_template($output);
+        $data->sectionreturn = self::js_argument($data->sectionreturn ?? null);
+        $data->editortarget = self::editor_target();
 
         // Restore original display setting.
         $course->coursedisplay = $originaldisplay;

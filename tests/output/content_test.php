@@ -312,4 +312,51 @@ final class content_test extends \advanced_testcase {
         $states = json_decode($data->progressjson, true);
         $this->assertSame(['s' => 1, 'c' => 1], $states[$cm->id]);
     }
+
+    /**
+     * The course editor always gets valid JavaScript arguments.
+     *
+     * Moodle 4.5.0 to 4.5.6 and 5.0.0 to 5.0.2 export sectionreturn as NULL on the course page,
+     * and Moodle 4.5 needs the id of the page element instead of a selector.
+     */
+    public function test_editor_init_arguments(): void {
+        global $CFG, $PAGE, $USER;
+        $this->resetAfterTest();
+
+        $this->assertSame('null', courseformat\content::js_argument(null));
+        $this->assertSame('null', courseformat\content::js_argument(''));
+        $this->assertSame(0, courseformat\content::js_argument(0));
+        $this->assertSame(2, courseformat\content::js_argument(2));
+
+        // The page element: an id in Moodle 4.5, a CSS selector from 5.0.
+        $target = courseformat\content::editor_target();
+        $this->assertSame($CFG->branch >= 500 ? '#page' : 'page', $target);
+
+        [$course] = $this->create_course();
+        $this->setAdminUser();
+        $USER->editing = 1;
+
+        // Course page in editing mode.
+        [$data] = $this->render_course($course);
+        $this->assertSame('null', $data->sectionreturn);
+        $this->assertStringContainsString("component.init('$target', {}, null, null)", $PAGE->requires->get_end_code());
+
+        // Section page.
+        $section = get_fast_modinfo($course)->get_section_info(2);
+        $PAGE = new \moodle_page();
+        $PAGE->set_url(new \moodle_url('/course/section.php', ['id' => $section->id]));
+        $PAGE->set_course(get_course($course->id));
+        $PAGE->set_pagelayout('course');
+        $format = course_get_format($course->id);
+        $format->set_sectionid($section->id);
+        $renderer = $PAGE->get_renderer('format_letstudy');
+        $outputclass = $format->get_output_classname('content');
+        $data = (new $outputclass($format))->export_for_template($renderer);
+        $this->assertSame(2, $data->sectionreturn);
+        $renderer->render(new $outputclass($format));
+        $this->assertStringContainsString(
+            "component.init('$target', {}, 2, {$section->id})",
+            $PAGE->requires->get_end_code()
+        );
+    }
 }
