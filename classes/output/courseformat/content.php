@@ -131,6 +131,8 @@ class content extends content_base {
             $data->{'islayout' . $name} = ($layout === $name);
         }
 
+	$data->sectionreturn = 1;
+
         // Editing mode flag.
         $data->isediting = $PAGE->user_is_editing();
 
